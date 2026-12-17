@@ -1,0 +1,23 @@
+{
+  "name": "ethereal-dialpad",
+  "private": true,
+  "engines": { "node": ">=24" },
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "cap:sync": "npm run build && cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.4"
+  }
+}
