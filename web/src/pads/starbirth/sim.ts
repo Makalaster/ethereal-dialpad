@@ -1,5 +1,5 @@
 // Starbirth simulation, ported from the standalone Starbirth page
-// (claude.ai artifact cf9e08bf-d7c2-43be-8deb-63ed975fdcce, version 1797477069-59aa).
+// (claude.ai artifact cf9e08bf-d7c2-43be-8deb-63ed975fdcce, version 1797478041-1f3c).
 // Keep the step()/draw() bodies line-for-line with the artifact so its later changes diff cleanly.
 // The physics is unchanged;
 // the grid size is now a parameter so the field can match a phone's aspect ratio, and the
@@ -115,7 +115,7 @@ export class StarbirthSim {
   private nL; private nR; private nU; private nD;
   stars: Star[] = [];
   private flashes: { x: number; y: number; t: number; r: number }[] = [];
-  private gAcc = 0; private totalMass = 0; private seed = 1; lastGen: 'neb' | 'star' | 'bar' = 'neb';
+  private tick = 0; private gAcc = 0; private totalMass = 0; private seed = 1; lastGen: 'neb' | 'star' | 'bar' = 'neb';
   private off: HTMLCanvasElement; private octx: CanvasRenderingContext2D; private img: ImageData;
   private ramp = new Float32Array(256 * 3); private VR = 0; private VG = 0; private VB = 0; private MR = 0; private MG = 0; private MB = 0;
 
@@ -197,7 +197,14 @@ export class StarbirthSim {
     const P = this.P; let tot = 0; for (const c of MIX) tot += Math.max(0, P['mix' + c[0]] as number);
     let c = MIX[6];
     if (tot > 0) { let r = this.rnd() * tot; for (const x of MIX) { r -= Math.max(0, P['mix' + x[0]] as number); if (r < 0) { c = x; break; } } }
-    return c[1] * Math.pow(c[2] / c[1], this.rnd());
+    return this.massIn(c[1], c[2]);
+  }
+  // realistic mass within a class: the lognormal initial mass function (mean ln m -1.3, sigma 0.8)
+  // limited to the class's mass range, sampled by rejection in z = (ln m + 1.3) / 0.8
+  private massIn(lo: number, hi: number) {
+    const za = (Math.log(lo) + 1.3) / 0.8, zb = (Math.log(hi) + 1.3) / 0.8, z0 = za > 0 ? za : zb < 0 ? zb : 0;
+    for (let k = 0; k < 2000; k++) { const z = za + (zb - za) * this.rnd(); if (this.rnd() < Math.exp((z0 * z0 - z * z) / 2)) return Math.exp(z * 0.8 - 1.3); }
+    return lo;
   }
   private lifeOf(m: number) { return this.P.life * Math.min(K.lifeCap, Math.max(400, 6000 / m)) * (0.75 + 0.5 * Math.random()); }
   private teff(m: number) { return Math.min(42000, Math.max(2600, 5800 * Math.pow(m, 0.55))); }
@@ -207,7 +214,7 @@ export class StarbirthSim {
   }
 
   generate(g: 'neb' | 'star' | 'bar') {
-    this.lastGen = g; this.seed = (Math.random() * 4294967296) >>> 0;
+    this.lastGen = g; this.tick = 0; this.seed = (Math.random() * 4294967296) >>> 0;
     const { W, H, N, gas, vx, vy } = this;
     gas.fill(0); this.heat.fill(0); vx.fill(0); vy.fill(0); this.stars = []; this.flashes = [];
     const neb = () => { const a = this.fbm(4, 64), f = this.grain(); for (let i = 0; i < N; i++) gas[i] = Math.max(0, 1 + 1.5 * (a[i] - 0.5) + 0.9 * (f[i] - 0.5)); this.normGas(GAS_MEAN); };
@@ -258,6 +265,7 @@ export class StarbirthSim {
 
   step() {
     const { N, W, P, gas, heat, vx, vy, dens, hb, t1, t2, nL, nR, nU, nD } = this;
+    this.tick++;
     this.blur(gas, dens, K.gblur); this.blur(heat, hb, K.hblur);
     for (let i = 0; i < N; i++) t2[i] = gas[i] * gas[i]; this.blur(t2, t2, 1);
     this.gAcc += P.gfreq; const doG = this.gAcc >= 1; if (doG) this.gAcc -= 1;
@@ -280,8 +288,10 @@ export class StarbirthSim {
     }
     let sm = 0; for (const s of this.stars) sm += s.m;
     if (P.conserve) {
+      if (this.tick % 4 === 0) {
       let g = 0; for (let i = 0; i < N; i++) g += gas[i];
       const tgt = Math.max(0, this.totalMass - sm * MPS); if (g > 0) { const k = tgt / g; for (let i = 0; i < N; i++) gas[i] *= k; }
+      }
     } else { let g = 0; for (let i = 0; i < N; i++) g += gas[i]; this.totalMass = g + sm * MPS; }
     // star formation in dense, not-too-hot gas (attempt count scaled to grid size)
     if (this.stars.length < P.maxStars) {
