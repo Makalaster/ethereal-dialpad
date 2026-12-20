@@ -1,0 +1,68 @@
+:root {
+  color-scheme: dark;
+  --primary: #008577;
+  --bg: #121212;
+  --surface: #1e1e1e;
+  --line: #2c2c2c;
+  --ink: #e8e8e8;
+  --mute: #a0a0a0;
+  font: 16px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overscroll-behavior: none; }
+body { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+#app { height: 100%; }
+[hidden] { display: none !important; }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid #5cc8ff; outline-offset: 2px; }
+
+.bar {
+  display: flex; align-items: center; gap: 4px;
+  background: var(--primary); color: #000;
+  padding: env(safe-area-inset-top) 4px 0;
+  min-height: calc(56px + env(safe-area-inset-top));
+}
+.bar h1 { flex: 1; margin: 0 8px; font-size: 22px; font-weight: 500; }
+.bar.overlay { position: fixed; inset: 0 0 auto; z-index: 60; }
+button.icon { width: 48px; height: 48px; border: 0; background: none; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+button.icon svg { width: 24px; height: 24px; fill: #000; }
+
+.home, .about { padding: 8px 0 calc(16px + env(safe-area-inset-bottom)); max-width: 720px; margin: auto; }
+.pads { list-style: none; margin: 0; padding: 0; }
+.pads li + li { border-top: 2px solid var(--line); }
+.pads a { display: flex; align-items: center; gap: 12px; padding: 14px 12px; color: inherit; text-decoration: none; }
+.pads a:active { background: var(--surface); }
+.pads img { width: 64px; height: 64px; border-radius: 8px; flex: none; }
+.pads a > span { flex: 1; display: grid; gap: 2px; }
+.pads strong { font-size: 20px; font-weight: 500; }
+.pads a > span > span { color: var(--mute); }
+.pads svg { width: 24px; height: 24px; fill: var(--mute); flex: none; }
+.about { padding-inline: 16px; }
+.latency { color: var(--mute); font-size: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+
+canvas.pad { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+.scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .35); z-index: 61; }
+.sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 62; max-height: 70vh; overflow-y: auto;
+  background: var(--surface); border-radius: 18px 18px 0 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
+  max-width: 720px; margin: auto; -webkit-user-select: auto; user-select: auto;
+}
+.grab { width: 36px; height: 4px; border-radius: 2px; background: #555; margin: 4px auto 8px; }
+.sheet h3 { margin: 16px 0 4px; font-size: 15px; font-weight: 600; color: #4fd1c1; }
+.sheet .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.sheet .row small { display: block; color: var(--mute); font-size: 13px; }
+.sheet select { background: #2a2a2a; border: 1px solid #3a3a3a; border-radius: 8px; padding: 8px; min-width: 140px; }
+.sheet input[type=checkbox], .sheet .ck input { width: 22px; height: 22px; accent-color: var(--primary); }
+.sheet .ck { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.sheet .sl { display: grid; grid-template-columns: 1fr auto; min-height: 56px; align-content: center; font-size: 15px; }
+.sheet .sl output { color: var(--mute); font-variant-numeric: tabular-nums; }
+.sheet .sl input { grid-column: 1 / -1; width: 100%; accent-color: #ff8a3d; height: 28px; }
+.btnrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.btnrow button { flex: 1 1 28%; min-height: 44px; border-radius: 8px; border: 1px solid #3a3a3a; background: #2a2a2a; cursor: pointer; }
+.btnrow button[aria-pressed=true] { background: #ff8a3d; color: #140800; border-color: #ff8a3d; font-weight: 600; }
+.btnrow button.pal { color: #fff; text-shadow: 0 1px 2px #000; }
+
+/* Starbirth's own panel inside the settings sheet */
+.sheet .sb-panel aside { border: 0; padding: 0; background: none; margin-top: 12px; }
+.sheet .sb-panel h2 { margin-top: 0; }

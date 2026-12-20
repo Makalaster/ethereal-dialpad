@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ethereal Dialpad</string>
+    <string name="title_activity_main">Ethereal Dialpad</string>
+    <string name="package_name">com.makalaster.ethereal_dialpad</string>
+    <string name="custom_url_scheme">com.makalaster.ethereal_dialpad</string>
+</resources>

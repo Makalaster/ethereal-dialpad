@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Starbirth</title>
+<meta name="claude:search" content="A browser sandbox that simulates stochastic self-propagating star formation: a blue nebula of gas pulls into a web under gravity, stars ignite, and their heat blows glowing magenta and orange bubbles whose rims trigger more stars. You paint heat, gas or stars with the mouse, pick gas and heat colors or palettes, and tune gravity, vortex swirl, cooling, nova energy, star lifespans and the mix of star classes from a side panel. Dark space look with tiny star dots on a heat-colored gas field, like a falling-sand or cellular-automaton toy for astronomy.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#05060f;--panel:#0d1024;--line:#1e2445;--ink:#e6e9f7;--mute:#9aa2c8;--cyan:#5cc8ff;--hot:#ff8a3d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1{font:700 clamp(26px,4vw,38px)/1.05 Sora,Inter,sans-serif;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.ck.sub,.note.sub{margin-left:26px}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding:14px 18px 10px;max-width:1500px;margin:auto}
+header p{margin:0;color:var(--mute);font-size:15px;max-width:70ch}
+header b{color:var(--hot);font-weight:600}
+</style>
+<header>
+  <h1>Starbirth</h1>
+  <p>Gravity pulls the gas into a web, stars ignite in it, and their heat blows bubbles whose compressed rims make more stars. Drag on the field to add <b>heat</b>, gas or stars; Reset clears to flat gas you can seed.</p>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:14px;padding:0 18px 18px;max-width:1500px;margin:auto}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+#stage{position:relative;aspect-ratio:1;width:min(100%,calc(100vh - 110px));margin:auto;background:#000;border-radius:10px;overflow:hidden;border:1px solid var(--line);touch-action:none;cursor:crosshair}
+#cv{width:100%;height:100%;display:block}
+#stats{position:absolute;left:10px;top:10px;background:rgba(5,6,15,.84);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;min-width:190px;pointer-events:auto;cursor:pointer}
+#stats .r{display:flex;justify-content:space-between;gap:12px}
+#stats .r span:last-child{font-variant-numeric:tabular-nums}
+.cls{display:grid;grid-template-columns:16px 1fr 34px;align-items:center;gap:6px;margin-top:2px}
+.cls i{display:block;height:6px;border-radius:3px}
+.cls span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+@media(max-width:600px){#stats{font-size:11px;line-height:1.35;min-width:0;padding:5px 7px;left:6px;top:6px}#hint{display:none}}
+.fsbtn{position:absolute;right:8px;top:8px;width:40px;height:40px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--line);background:rgba(5,6,15,.6);color:var(--ink);cursor:pointer;z-index:3}
+.fsbtn:hover{border-color:var(--cyan)}
+#fsbar{display:none;position:absolute;left:50%;bottom:14px;transform:translateX(-50%);gap:4px;padding:5px;border-radius:12px;background:rgba(5,6,15,.88);border:1px solid var(--line);z-index:4;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 20px)}
+#fsbar button{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid transparent;background:none;color:var(--ink);cursor:pointer;font-size:14px}
+#fsbar button[aria-pressed=true]{background:var(--hot);color:#140800;font-weight:600}
+#fsbar button:hover{border-color:var(--cyan)}
+#stage.fs{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;aspect-ratio:auto;margin:0;border:0;border-radius:0;z-index:50;display:flex;align-items:center;justify-content:center}
+#stage.fs #cv{width:100%;height:100%}
+#stage.fs #fsbar{display:flex}
+#fsPill{display:none;position:absolute;left:50%;bottom:14px;transform:translateX(-50%);gap:2px;padding:4px;border-radius:999px;background:rgba(5,6,15,.86);border:1px solid var(--line);z-index:4}
+#fsPill button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid transparent;background:none;color:var(--ink);cursor:pointer;font-size:14px;display:flex;align-items:center;gap:6px}
+#fsPill button:hover{border-color:var(--cyan)}
+#stage.fs.fsmin #fsbar{display:none}
+#stage.fs.fsmin #fsPill{display:flex}
+#fsbar{align-items:center;flex-wrap:nowrap;width:min(760px,calc(100vw - 16px))}
+.fsmid{flex:1;min-width:0;display:flex;flex-direction:column}
+.fshead{display:flex;justify-content:space-between;align-items:center;padding:0 6px 3px;font-size:12px;color:var(--mute)}
+#fsDots i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#3a4170;margin-left:5px}
+#fsDots i.on{background:var(--hot)}
+#fsPages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+#fsPages::-webkit-scrollbar{display:none}
+.fspg{flex:0 0 100%;min-width:0;scroll-snap-align:start;display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:center;padding:1px}
+#fsbar .fsnav{padding:0 6px;min-width:34px}
+#fsbar .fsfix{flex:none}
+.fsl{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:6px;font-size:12px;color:var(--mute);width:150px;padding:0 4px}
+.fsl output{color:var(--ink);font-variant-numeric:tabular-nums}
+.fsl input{grid-column:1/-1;width:100%;accent-color:var(--hot);height:22px}
+@media(max-width:600px){#fsbar{bottom:8px;flex-wrap:wrap;justify-content:space-between;row-gap:2px}.fsmid{order:5;flex-basis:100%}.fspg{gap:2px 6px}.fsl{width:calc(50% - 8px)}#fsbar button{padding:0 9px;min-height:38px}}
+#stage.fs .fsbtn,#stage.fs #hint{display:none}
+#hint{position:absolute;right:10px;bottom:8px;font-size:13px;color:var(--mute);pointer-events:none}
+</style>
+<main>
+<section>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="stats"></div>
+    <div id="hint">Space pauses · 1–4 tools · F full screen</div>
+    <button id="fsB" class="fsbtn" aria-label="Full screen" title="Full screen (F)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div id="fsbar" role="toolbar" aria-label="Full screen controls">
+      <button id="fsPause" class="fsfix">Pause</button>
+      <button id="fsPrev" class="fsnav" aria-label="Previous page"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="fsmid">
+        <div class="fshead"><span id="fsTitle"></span><span id="fsDots" aria-hidden="true"></span></div>
+        <div id="fsPages"></div>
+      </div>
+      <button id="fsNext" class="fsnav" aria-label="Next page"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="fsExit" class="fsfix">Exit</button>
+      <button id="fsHide" class="fsfix fsnav" aria-label="Hide controls" title="Hide controls"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div id="fsPill" role="toolbar" aria-label="Full screen controls, folded">
+      <button id="fsPill2">Pause</button>
+      <button id="fsShow" aria-label="Show controls">Controls <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 15l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </div>
+</section>
+
+<style>
+aside{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:12px;align-self:start}
+aside h2{font:600 15px/1.2 Sora,Inter,sans-serif;margin:0 0 6px;color:var(--cyan)}
+.tools{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.tools button,.btns button{min-height:40px;border-radius:8px;border:1px solid var(--line);background:#151a36;cursor:pointer}
+.tools button[aria-pressed=true]{background:var(--hot);color:#140800;border-color:var(--hot);font-weight:600}
+.btns{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.btns button:hover,.tools button:hover{border-color:var(--cyan)}
+.sl{display:grid;grid-template-columns:1fr auto;font-size:14px;margin-top:4px}
+.sl output{color:var(--mute);font-variant-numeric:tabular-nums}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--hot);height:24px}
+.ck{display:flex;align-items:center;gap:8px;font-size:14px;min-height:30px;cursor:pointer;line-height:1.25}
+.ck input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--hot)}
+.objs{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.obj .note.sub{margin-top:-4px}
+.obj .kids{margin-left:26px}
+.obj.off>.kids,.obj.off>.note{opacity:.45}
+.cks{display:grid;grid-template-columns:1fr 1fr;row-gap:2px;column-gap:8px}
+.fsgrp .ck{font-size:13px}
+textarea{width:100%;height:84px;font-size:13px;background:#070918;border:1px solid var(--line);border-radius:8px;padding:6px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:8px}
+.cols label{display:flex;align-items:center;gap:8px;font-size:14px;min-height:36px;cursor:pointer}
+.cols input{width:36px;height:30px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
+.pals{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pals button{flex:1 1 30%;min-height:36px;border-radius:8px;border:1px solid var(--line);color:#fff;font-size:13px;cursor:pointer;text-shadow:0 1px 2px #000}
+.pals button:hover{border-color:var(--cyan)}
+.note{margin:0 0 6px;font-size:13px;color:var(--mute)}
+.mx{display:grid;grid-template-columns:18px 12px minmax(0,1fr) 50px;align-items:center;gap:8px;font-size:14px}
+.mx i{width:12px;height:12px;border-radius:50%}
+.mx input{width:100%;accent-color:var(--hot);height:30px}
+.mx output{text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+#mixPre button{background:#151a36}
+.quick,.btns3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.quick button,.btns3 button{min-height:40px;border-radius:8px;border:1px solid var(--line);background:#151a36;cursor:pointer}
+.quick button:hover,.btns3 button:hover{border-color:var(--cyan)}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;background:#070918;padding:4px;border-radius:10px}
+.tabs button{min-height:40px;border:0;border-radius:7px;background:none;color:var(--mute);font-weight:600;font-size:14px;cursor:pointer;padding:0 2px}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{background:#232a5c;color:var(--ink)}
+.tp{display:flex;flex-direction:column;gap:14px}
+.tp[hidden]{display:none}
+.btns3.two{grid-template-columns:repeat(2,1fr)}
+.cks.one{grid-template-columns:1fr}
+textarea{height:140px}
+.seglbl{margin:10px 0 4px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.seg button{min-height:38px;border-radius:8px;border:1px solid var(--line);background:#151a36;cursor:pointer;font-size:13px;padding:0 4px}
+.seg button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#140800;font-weight:600}
+.resetnote{margin-top:8px}
+.sl input:disabled{opacity:.4}
+#restoreP:disabled{opacity:.45;cursor:default}
+button[data-armed]{background:var(--hot)!important;color:#140800;border-color:var(--hot)!important;font-weight:600}
+.fsgrp{margin-top:8px}
+.fsgrp b{display:block;font-size:13px;color:var(--cyan);font-weight:600;margin-bottom:2px}
+.fsgrp .cks{grid-template-columns:1fr 1fr;column-gap:8px}
+.fscat{display:block;font-style:normal;font-size:12px;color:var(--mute);margin:6px 0 0}
+details summary{cursor:pointer;font:600 15px Sora,Inter,sans-serif;color:var(--cyan)}
+</style>
+<aside>
+  <div class="quick">
+    <button id="pauseB">Pause</button>
+    <button id="stepB">Step</button>
+    <button id="reset">Reset</button>
+  </div>
+  <div class="tabs" role="tablist" id="tabs" aria-label="Control panels">
+    <button role="tab" id="tab-play" aria-controls="tp-play" aria-selected="true">Play</button>
+    <button role="tab" id="tab-gas" aria-controls="tp-gas" aria-selected="false" tabindex="-1">Gas</button>
+    <button role="tab" id="tab-stars" aria-controls="tp-stars" aria-selected="false" tabindex="-1">Stars</button>
+    <button role="tab" id="tab-look" aria-controls="tp-look" aria-selected="false" tabindex="-1">Look</button>
+    <button role="tab" id="tab-save" aria-controls="tp-save" aria-selected="false" tabindex="-1">Save</button>
+  </div>
+  <section class="tp" role="tabpanel" id="tp-play" aria-labelledby="tab-play">
+    <div>
+      <h2>Paint</h2>
+      <div class="tools" id="tools">
+        <button data-t="heat" aria-pressed="true">Heat</button>
+        <button data-t="gas" aria-pressed="false">Gas</button>
+        <button data-t="star" aria-pressed="false">Stars</button>
+        <button data-t="hole" aria-pressed="false">Black hole</button>
+      </div>
+      <div id="brushBox"></div>
+    </div>
+    <div>
+      <h2>New field</h2>
+      <div class="btns3 two">
+        <button id="gNeb">Nebula</button>
+        <button id="gStar">Starfield</button>
+        <button id="gBar">Bar</button>
+        <button id="gBang">Big Bang</button>
+      </div>
+    </div>
+    <div>
+      <h2>Simulation</h2>
+      <div id="speedBox"></div>
+      <div class="objs" id="fieldCks"></div>
+    </div>
+  </section>
+  <section class="tp" role="tabpanel" id="tp-gas" aria-labelledby="tab-gas" hidden>
+    <div>
+      <h2>Gravity</h2>
+      <div id="gravSl"></div>
+      <div id="armSl"></div>
+    </div>
+    <div>
+      <h2>Gas and heat</h2>
+      <div id="gasSl"></div>
+      <p class="note">Gas dissipation smooths the gas: low keeps it grainy with sharp cavities; high blurs everything, and near the top no stars can form. Heat dissipation sets how fast heat spreads from where it lands: higher sends wider, faster fronts through the gas. Changes show over 10–20 seconds, or start a new field.</p>
+    </div>
+  </section>
+  <section class="tp" role="tabpanel" id="tp-stars" aria-labelledby="tab-stars" hidden>
+    <div>
+      <h2>Star behavior</h2>
+      <div id="starSl"></div>
+    </div>
+    <div>
+      <h2>Star mix</h2>
+      <p class="note">Share of each class among new stars; masses within a class follow a realistic curve. Hotter classes live shorter and heat more; A and hotter end in novas.</p>
+      <div id="mixBox"></div>
+      <div class="pals" id="mixPre"></div>
+    </div>
+    <div>
+      <h2>Black holes</h2>
+      <p class="note">Holes swallow nearby gas and stars. One bursts back out as a hot shell when its lifespan runs out, when it has eaten 90% of all matter, or when it goes hungry for a few seconds. Rogue holes are born moving and drift across the field.</p>
+      <div id="bhSl"></div>
+      <div class="objs" id="bhObj"></div>
+    </div>
+    <div>
+      <h2>Exotic objects</h2>
+      <div class="objs" id="exObj"></div>
+    </div>
+    <div>
+      <h2>Star remnants</h2>
+      <div class="objs" id="remObj"></div>
+    </div>
+  </section>
+  <section class="tp" role="tabpanel" id="tp-look" aria-labelledby="tab-look" hidden>
+    <div>
+      <h2>Overlays</h2>
+      <div class="cks" id="dispCks"></div>
+    </div>
+    <div>
+      <h2>Colors</h2>
+      <div id="dispSl"></div>
+      <div class="cols" id="dispCol"></div>
+      <div class="pals" id="pals"></div>
+    </div>
+    <div>
+      <h2>Full screen controls</h2>
+      <p class="note">Pick what the floating bar shows in full screen. Controls are grouped onto swipeable pages; Pause and Exit are always there.</p>
+      <div id="fsChoose"></div>
+      <div class="btns" style="margin-top:8px"><button id="fsDefault">Default layout</button><button id="fsTry">Try it</button></div>
+    </div>
+  </section>
+  <section class="tp" role="tabpanel" id="tp-save" aria-labelledby="tab-save" hidden>
+    <div>
+      <h2>Save and load settings</h2>
+      <p class="note">Copy your settings to keep them, or paste saved settings and apply them. Includes physics, star mix, vortices and colors.</p>
+      <textarea id="preset" spellcheck="false" aria-label="Settings JSON"></textarea>
+      <div class="btns">
+        <button id="copyP">Copy settings</button>
+        <button id="applyP">Apply pasted</button>
+      </div>
+    </div>
+    <div>
+      <h2>Reset settings</h2>
+      <p class="note" id="lastInfo">No saved settings loaded yet.</p>
+      <div class="btns">
+        <button id="restoreP">Restore last loaded</button>
+        <button id="defaultP">Reset to defaults</button>
+      </div>
+      <p class="note resetnote">These change settings only; the field keeps its gas and stars. Each asks for a second tap.</p>
+    </div>
+    <div>
+      <h2>Randomize</h2>
+      <p class="note">Rolls new physics, star mix and exotic objects within ranges that stay interesting, then starts a new nebula. Display options, brush, speed and the full-screen bar are left alone.</p>
+      <label class="ck"><input type="checkbox" id="randCol">Include colors</label>
+      <div class="btns"><button id="randP">Randomize settings</button><button id="undoRand" disabled>Undo</button></div>
+    </div>
+    <div>
+      <h2>Remember settings</h2>
+      <label class="ck"><input type="checkbox" id="remember">Remember my settings in this browser</label>
+      <p class="note">Your settings are saved automatically and come back next time you open Starbirth on this device. They're kept only in this browser and never sent anywhere.</p>
+      <div class="btns"><button id="forgetP">Forget saved settings</button></div>
+      <p class="note" id="rememberInfo"></p>
+    </div>
+  </section>
+</aside>
+</main>
+
+<script>
+{
+let W=200,H=200,N=W*H; // grid size: 200x200 normally, widened to the screen's shape in full screen
+const MPS=0.01,GAS_MEAN=0.41;
+const SL={
+ brush:['Brush size',2,20,1,6],
+ gravity:['Gravity strength',0,3,.05,1],
+ gfreq:['Gravity frequency',.1,1,.05,1],
+ vortexG:['Center vortex',0,10,.01,0,'sq'],
+ vortexS:['Star vortices',0,10,.01,0,'sq'],
+ arms:['Spiral arms',1,8,1,4],
+ vortexP:['Vortex pressure constant',-150,150,1,20],
+ gasDiss:['Gas dissipation',0,1000,1,100,'sq'],
+ heatDiss:['Heat dissipation',0,1,.01,.5],
+ cooling:['Global cooling rate',0,1000,.1,5,'sq'],
+ nova:['Nova energy',0,1,.005,.05,'cb'],
+ starTemp:['Star temperature',0,3,.05,1],
+ life:['Star lifespan',.1,5,.1,1],
+ maxStars:['Max star count',50,3000,10,750],
+ bhLife:['Black hole lifespan',5,125,5,60],
+ bhChance:['Collapse chance',0,1,.01,.1,'sq'],
+ rogue:['Rogue chance',0,1,.01,.05,'sq'],
+ pulChance:['Pulsar chance',0,1,.01,.5,'sq'],
+ whChance:['White hole chance',0,1,.01,.3,'sq'],
+ whPour:['White hole pour speed',.25,4,.05,1],
+ pnChance:['Nebula chance',0,1,.01,1],
+ wdChance:['Supernova chance',0,1,.01,.4,'sq'],
+ jetChance:['Jet chance',0,1,.01,.12,'sq'],
+ magChance:['Magnetar chance',0,1,.01,.3],
+ speed:['Sim speed',1,6,1,2],
+ opacity:['Gas opacity',0,1,.01,.85]};
+const CK={pulsars:['Pulsars',0],whites:['White holes',1],bhSpont:['Spontaneous black holes',0],bhMerge:['Holes attract, merge and collide',1],bhClick:['Click a black hole to collapse it',0],planetary:['Planetary nebulae and white dwarfs',1],wdSN:['White dwarf supernovae',1],jets:['Jets from newborn stars',1],quasars:['Quasar jets from feeding black holes',1],magnetars:['Magnetars',1],bhPulsar:['Black holes devour pulsars',1],whPulsar:['White holes revive pulsars',1],conserve:['Conserve mass',1],oGas:['Hot gas swells, stars burn gas',0],cull:['Cull red giants',1],wrap:['Wrap edges',0],
+ showStats:['Stats',1],glow:['Star glow',1],keepAwake:['Keep screen on in full screen',1],showVec:['Vortex vectors',0],showQuad:['Quad tree',0],showContour:['Contours',0]};
+const COL={cVoid:['Space','#00000a'],cLow:['Cool gas','#2a38ff'],cHigh:['Warm gas','#ff26c8'],cHeat:['Hot gas','#ffb21f']};
+const PALS={Original:['#00000a','#2a38ff','#ff26c8','#ffb21f'],Emerald:['#010806','#0fa36a','#d4ff4a','#fff3b0'],Crimson:['#080104','#b0103a','#ff7a2a','#ffe9a0'],
+ Violet:['#05020c','#6a2cff','#ff4fd8','#c9fbff'],Ice:['#01040a','#1f6fd6','#7fe6ff','#ffffff'],Mono:['#000000','#4a4f5c','#b8bcc6','#ffffff']};
+// star classes: name, mass range (solar), default share of births (matches the original's mix)
+const MIX=[['O',20,40,.05],['B',2.75,19.6,.15],['A',1.62,2.67,2],['F',1.075,1.58,6.5],['G',.83,1.05,11],['K',.45,.81,13],['M',.08,.435,67.3]]; // birth mix measured from the original running live
+const MIXP={Original:MIX.map(c=>c[3]),Even:[1,1,1,1,1,1,1],'Hot & young':[2,10,15,18,20,20,15],'Sun-like':[0,0,0,20,60,20,0],'Red dwarfs':[0,0,0,0,0,0,100]};
+const P={};for(const c of MIX)P['mix'+c[0]]=c[3];for(const k in SL)P[k]=SL[k][4];for(const k in CK)P[k]=!!CK[k][1];for(const k in COL)P[k]=COL[k][1];
+const isHex=v=>/^#[0-9a-f]{6}$/i.test(v);
+const VMODES=['center','stars','both'];
+// older saves had one vortex slider plus a mode; split it into the two sliders
+function migVP(o){if(!o||o.sv>=3)return o;o={...o};if('vortexP' in o&&isFinite(+o.vortexP))o.vortexP=+o.vortexP*20;o.sv=3;return o} // old 0-3 scale -> -50..150
+function migVortex(o){if(!o||!('vmode' in o)||('vortexS' in o))return o;o={...o};const g=+o.vortexG||0;
+ if(o.vmode=='stars'){o.vortexS=g;o.vortexG=0}else if(o.vmode=='both')o.vortexS=g;else o.vortexS=0;delete o.vmode;return o}
+// full-screen bar catalog: [id, page, label]; sliders and toggles take their labels from the panel
+const FS_PAGES=['Paint','New field','Settings','View'];
+const FSI=[['tool:heat','Paint','Heat'],['tool:gas','Paint','Gas'],['tool:star','Paint','Stars'],['tool:hole','Paint','Black hole'],['sl:brush','Paint'],['step','Paint','Step'],
+ ['gen:neb','New field','Nebula'],['gen:star','New field','Starfield'],['gen:bar','New field','Bar'],['gen:bang','New field','Big Bang'],['gen:flat','New field','Flat gas'],
+ // Settings, grouped as on the tabs (the bar shows them in this order too)
+ ...[['Simulation','sl:speed','rand:go','tg:conserve','tg:oGas','tg:cull','tg:wrap'],
+  ['Gas','sl:gravity','sl:gfreq','sl:vortexG','sl:vortexS','sl:vortexP','sl:arms','sl:gasDiss','sl:heatDiss','sl:cooling'],
+  ['Stars','sl:starTemp','sl:life','sl:nova','sl:maxStars'],
+  ['Black holes','sl:bhLife','sl:rogue','tg:bhSpont','sl:bhChance','tg:bhMerge','tg:bhClick','tg:quasars'],
+  ['Exotic objects','tg:pulsars','sl:pulChance','tg:magnetars','sl:magChance','tg:bhPulsar','tg:whPulsar','tg:whites','sl:whChance','sl:whPour'],
+  ['Star remnants','tg:planetary','sl:pnChance','tg:wdSN','sl:wdChance','tg:jets','sl:jetChance']]
+  .flatMap(([cat,...ids])=>ids.map(id=>[id,'Settings',id=='rand:go'?'Randomize':undefined,cat])),
+ ...['showStats','glow','showVec','showQuad','showContour','keepAwake'].map(k=>['tg:'+k,'View']),['pal:next','View','Next palette'],['sl:opacity','View']];
+const FSID=new Set(FSI.map(f=>f[0]));
+P.fsItems=['tool:heat','tool:gas','tool:star','tool:hole','gen:neb','gen:star','gen:bar','gen:bang','gen:flat','sl:nova','sl:vortexG','sl:vortexS','sl:arms','tg:bhSpont','sl:bhChance','tg:showStats','tg:glow','pal:next','rand:go'];
+P.sv=3; // settings version: 2 = gas/heat/cooling sliders in the original's units; 3 = vortex pressure in the original's units
+const DEFAULTS=JSON.parse(JSON.stringify(P)); // the original default settings, for Reset to defaults
+let tool='heat',paused=false;
+
+const $=i=>document.getElementById(i);
+const isSq=k=>SL[k][5]=='sq'||SL[k][5]=='cb';
+// curved sliders: fine control near zero, still reach the top of a wide range ('sq' squared, 'cb' cubed for gentler still)
+const sqPow=k=>SL[k][5]=='cb'?3:2;
+const sqPos=k=>Math.round(Math.min(1,Math.pow(Math.max(0,(P[k]-SL[k][1])/(SL[k][2]-SL[k][1])),1/sqPow(k)))*1000);
+const sqVal=(k,p)=>{const v=SL[k][1]+(SL[k][2]-SL[k][1])*(p/1000)**sqPow(k);return v<.1?+v.toFixed(3):v<1?+v.toFixed(2):+v.toFixed(1)};
+const slHTML=ks=>ks.map(k=>`<label class="sl">${SL[k][0]}<output id="o_${k}"></output><input type="range" id="s_${k}" `+(isSq(k)?'min="0" max="1000" step="1"':`min="${SL[k][1]}" max="${SL[k][2]}" step="${SL[k][3]}"`)+`></label>`).join('');
+const ckHTML=ks=>ks.map(k=>`<label class="ck" id="ck_${k}"><input type="checkbox" id="c_${k}">${CK[k][0]}</label>`).join('');
+$('brushBox').innerHTML=slHTML(['brush']);
+$('speedBox').innerHTML=slHTML(['speed']);
+$('gravSl').innerHTML=slHTML(['gravity','gfreq','vortexG','vortexS','vortexP']);
+$('armSl').innerHTML=slHTML(['arms']);
+$('gasSl').innerHTML=slHTML(['gasDiss','heatDiss','cooling']);
+
+$('starSl').innerHTML=slHTML(['starTemp','life','nova','maxStars']);
+$('bhSl').innerHTML=slHTML(['bhLife','rogue']);
+// each object: its toggle, a one-line note, then its own sliders and dependent options, dimmed while it's off
+const objHTML=([k,note,sl=[],kids=[]])=>`<div class="obj" data-ck="${k}">${ckHTML([k])}${note?`<p class="note sub">${note}</p>`:''}${sl.length||kids.length?`<div class="kids">${slHTML(sl)}${kids.map(objHTML).join('')}</div>`:''}</div>`;
+$('bhObj').innerHTML=[['bhSpont','The densest knots of gas sometimes collapse into a hole.',['bhChance']],
+ ['bhMerge','Nearby holes spiral together and merge, and a hard recoil can fling one off as a rogue. A hole near a white hole hovers and feeds, or pushes through and both burst.'],
+ ['bhClick',''],['quasars','A hole feeding hard fires twin beams across the field.']].map(objHTML).join('');
+$('exObj').innerHTML=[['pulsars','Some massive stars leave one when they go nova; its sweeping beams heat the gas.',['pulChance'],
+  [['magnetars','Throw sudden flares instead of sweeping beams.',['magChance']],['bhPulsar','Pulsars spiral in and are torn apart in a kilonova.'],['whPulsar','White holes push pulsars away and spin them back up.']]],
+ ['whites','Can form when a black hole dies, pouring its mass back out until empty.',['whChance','whPour']]].map(objHTML).join('');
+$('remObj').innerHTML=[['planetary','Medium stars end as a glowing ring and leave a tiny white dwarf.',['pnChance'],
+  [['wdSN','A white dwarf drifting through dense gas slowly fills up, then blows.',['wdChance']]]],
+ ['jets','Some newborn stars fire short twin jets.',['jetChance']]].map(objHTML).join('');
+function syncObj(){for(const o of document.querySelectorAll('.obj'))o.classList.toggle('off',!P[o.dataset.ck])}
+const TABS=['play','gas','stars','look','save'];let tab='play';
+function setTab(t,focus){if(!TABS.includes(t))return;tab=t;for(const n of TABS){const b=$('tab-'+n),on=n==t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;$('tp-'+n).hidden=!on}
+ if(t=='save')$('preset').value=JSON.stringify(P,null,1);
+ if(focus)$('tab-'+t).focus();try{localStorage.setItem('starbirth-tab',t)}catch{}}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[role=tab]');if(b)setTab(b.id.slice(4))});
+$('tabs').addEventListener('keydown',e=>{const k=TABS.indexOf(tab);let n=-1;
+ if(e.key=='ArrowRight')n=(k+1)%TABS.length;else if(e.key=='ArrowLeft')n=(k+TABS.length-1)%TABS.length;else if(e.key=='Home')n=0;else if(e.key=='End')n=TABS.length-1;
+ if(n>=0){e.preventDefault();setTab(TABS[n],true)}});
+try{const t=localStorage.getItem('starbirth-tab');if(t)setTab(t)}catch{}
+$('dispSl').innerHTML=slHTML(['opacity']);
+$('fieldCks').innerHTML=ckHTML(['conserve','oGas','cull','wrap']);$('ck_oGas').classList.add('sub');$('ck_oGas').insertAdjacentHTML('afterend','<p class="note sub" id="oGasNote">Expanding hot gas gains mass and stars burn it, so the total rises and falls with the heat, as in the original. Off, the field slowly thins.</p>');
+$('dispCks').innerHTML=ckHTML(['showStats','glow','showVec','showQuad','showContour','keepAwake']);
+$('dispCol').innerHTML=Object.keys(COL).map(k=>`<label><input type="color" id="k_${k}">${COL[k][0]}</label>`).join('');
+$('pals').innerHTML=Object.keys(PALS).map(n=>{const c=PALS[n];return`<button data-p="${n}" style="background:linear-gradient(90deg,${c[0]},${c[1]} 40%,${c[2]} 72%,${c[3]})">${n}</button>`}).join('');
+const fmt=(k,v)=>k=='whPour'?(+v).toFixed(2)+'×':['bhChance','rogue','pulChance','whChance','pnChance','wdChance','jetChance','magChance'].includes(k)?(v<.01&&v>0?(v*100).toFixed(1):Math.round(v*100))+'%':k=='bhLife'?(v>=125?'Forever':v+' s'):isSq(k)?(v<.1?(+v).toFixed(3):v<1?(+v).toFixed(2):(+v).toFixed(1)):SL[k][3]>=1?String(v|0):(+v).toFixed(SL[k][3]<.001?4:SL[k][3]<.01?3:2);
+function syncDeps(){const d={pnChance:P.planetary,wdChance:P.planetary&&P.wdSN,jetChance:P.jets,magChance:P.pulsars&&P.magnetars};for(const k in d)$('s_'+k).disabled=!d[k];refreshFs()}
+function syncGasOpt(){const off=!P.conserve;$('ck_oGas').style.display=off?'':'none';$('oGasNote').style.display=off?'':'none'}
+function syncUI(){syncObj();syncGasOpt();syncDeps();
+ for(const k in SL){$('s_'+k).value=isSq(k)?sqPos(k):P[k];$('o_'+k).textContent=fmt(k,P[k])}
+ for(const k in CK)$('c_'+k).checked=P[k];
+ for(const k in COL)$('k_'+k).value=P[k];
+ syncMix();
+ $('s_arms').disabled=!(P.vortexG>0);
+ $('s_bhChance').disabled=!P.bhSpont;$('s_pulChance').disabled=!P.pulsars;$('s_whChance').disabled=$('s_whPour').disabled=!P.whites;
+ if(armsBuilt!==P.arms)buildCenter();
+ $('preset').value=JSON.stringify(P,null,1);
+ buildFsChooser();buildFsBar();
+}
+for(const k in SL)$('s_'+k).addEventListener('input',e=>{P[k]=isSq(k)?sqVal(k,+e.target.value):+e.target.value;$('o_'+k).textContent=fmt(k,P[k]);if(k=='vortexG')$('s_arms').disabled=!(P.vortexG>0);refreshFs()});
+for(const k in CK)$('c_'+k).addEventListener('change',e=>{P[k]=e.target.checked;syncObj();if(k=='keepAwake')syncWake();if(['planetary','wdSN','jets','pulsars','magnetars'].includes(k))syncDeps();if(k=='conserve')syncGasOpt();if(k=='wrap')buildNbr();if(k=='bhSpont')$('s_bhChance').disabled=!P.bhSpont;if(k=='pulsars')$('s_pulChance').disabled=!P.pulsars;if(k=='whites')$('s_whChance').disabled=$('s_whPour').disabled=!P.whites;refreshFs()});
+for(const k in COL)$('k_'+k).addEventListener('input',e=>{P[k]=e.target.value;buildLut();$('preset').value=JSON.stringify(P,null,1)});
+$('pals').addEventListener('click',e=>{const c=PALS[e.target.dataset?.p];if(!c)return;Object.keys(COL).forEach((k,i)=>P[k]=c[i]);buildLut();syncUI()});
+const clsCol=['#9bb4ff','#c4d4ff','#ffffff','#fff4c0','#ffe066','#ffa040','#ff2a1a'];
+$('mixBox').innerHTML=MIX.map((c,i)=>`<label class="mx"><span>${c[0]}</span><i style="background:${clsCol[i]}"></i><input type="range" id="x_${c[0]}" min="0" max="100" step="0.5" aria-label="${c[0]} share"><output id="xo_${c[0]}"></output></label>`).join('');
+$('mixPre').innerHTML=Object.keys(MIXP).map(n=>`<button data-m="${n}">${n}</button>`).join('');
+// slider position is the square root of the weight, so small shares (B at 0.2%) are easy to set
+function syncMix(){let tot=0;for(const c of MIX)tot+=P['mix'+c[0]];
+ for(const c of MIX){const w=P['mix'+c[0]];$('x_'+c[0]).value=Math.sqrt(Math.max(0,w))*10;
+  const pc=tot>0?w/tot*100:(c[0]=='M'?100:0);$('xo_'+c[0]).textContent=pc>=10?pc.toFixed(0)+'%':pc>=1?pc.toFixed(1)+'%':pc>0?pc.toFixed(2)+'%':'0%'}}
+for(const c of MIX)$('x_'+c[0]).addEventListener('input',e=>{const v=+e.target.value;P['mix'+c[0]]=+(v*v/100).toFixed(3);syncMix();$('preset').value=JSON.stringify(P,null,1)});
+$('mixPre').addEventListener('click',e=>{const w=MIXP[e.target.dataset?.m];if(!w)return;MIX.forEach((c,i)=>P['mix'+c[0]]=w[i]);syncMix();$('preset').value=JSON.stringify(P,null,1)});
+$('s_arms').addEventListener('input',buildCenter);
+let fsOn=false;
+// screen wake lock: held only while full screen is on and the page is visible
+let wakeLk=null;
+async function syncWake(){const want=P.keepAwake&&fsOn&&document.visibilityState=='visible'&&'wakeLock' in navigator;
+ if(want&&!wakeLk){try{wakeLk=await navigator.wakeLock.request('screen');wakeLk.addEventListener('release',()=>{wakeLk=null})}catch{wakeLk=null}}
+ else if(!want&&wakeLk){const l=wakeLk;wakeLk=null;try{await l.release()}catch{}}}
+document.addEventListener('visibilitychange',syncWake);
+function setFs(on){fsOn=on;queueMicrotask(syncWake);stage.classList.toggle('fs',on);stage.classList.toggle('fsmin',on&&fsMin);
+ if(on){const r=stage.requestFullscreen?.();if(r&&r.catch)r.catch(()=>{})} // if the browser blocks it, the stage still fills the window
+ else if(document.fullscreenElement)document.exitFullscreen?.().catch?.(()=>{})
+ refit()}
+function toggleFs(){setFs(!fsOn)}
+// full screen: match the screen's shape, keeping at most ~1.5x the normal cell count so phones stay quick
+function fitGrid(){let nw=200,nh=200;if(fsOn){const a=innerWidth/Math.max(1,innerHeight),tot=Math.min(46000,40000*Math.max(a,1/a));
+  nw=Math.round(Math.sqrt(tot*a));nh=Math.round(tot/nw)}regrid(nw,nh)}
+let fitT=0;const refit=()=>{clearTimeout(fitT);fitT=setTimeout(fitGrid,120)};
+addEventListener('resize',()=>{if(fsOn)refit()});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&fsOn)setFs(false)});
+$('fsB').onclick=()=>setFs(true);$('fsExit').onclick=()=>setFs(false);$('fsPause').onclick=()=>setPause(!paused);
+// swipeable pages of controls; each control drives the matching panel control, so every side effect stays in one place
+const GENB={neb:'gNeb',star:'gStar',bar:'gBar',bang:'gBang',flat:'reset'};
+// shorter names for the full-screen bar and its chooser, where long labels don't fit
+const FSHORT={oGas:'Hot gas swells',cull:'Cull red giants',bhSpont:'Spontaneous holes',bhChance:'Hole collapse chance',bhMerge:'Holes merge',bhClick:'Click to collapse',quasars:'Quasar jets',
+ bhPulsar:'Holes eat pulsars',whPulsar:'White holes revive pulsars',planetary:'Planetary nebulae',wdSN:'White dwarf supernovae',jets:'Newborn star jets',wdChance:'Supernova chance',pnChance:'Nebula chance',vortexP:'Vortex pressure',keepAwake:'Keep screen on'};
+const fsLabel=([id,,lb])=>{if(lb)return lb;const k=id.slice(3);return FSHORT[k]||(id.startsWith('sl:')?SL[k][0]:CK[k][0])};
+function buildFsChooser(){const on=new Set(P.fsItems);
+ const box=f=>`<label class="ck"><input type="checkbox" data-fs="${f[0]}"${on.has(f[0])?' checked':''}>${fsLabel(f)}</label>`;
+ $('fsChoose').innerHTML=FS_PAGES.map(pg=>{const items=FSI.filter(f=>f[1]==pg),cats=[...new Set(items.map(f=>f[3]).filter(Boolean))];
+  return `<div class="fsgrp"><b>${pg}</b>`+(cats.length?cats.map(c=>`<i class="fscat">${c}</i><div class="cks">${items.filter(f=>f[3]==c).map(box).join('')}</div>`).join(''):`<div class="cks">${items.map(box).join('')}</div>`)+'</div>'}).join('')}
+$('fsChoose').addEventListener('change',e=>{const id=e.target.dataset?.fs;if(!id)return;const set=new Set(P.fsItems);e.target.checked?set.add(id):set.delete(id);
+ P.fsItems=FSI.map(f=>f[0]).filter(x=>set.has(x));buildFsBar()});
+$('fsDefault').onclick=()=>{P.fsItems=[...DEFAULTS.fsItems];buildFsChooser();buildFsBar()};
+$('fsTry').onclick=()=>setFs(true);
+function fsCtl(f){const [id]=f,[kind,k]=id.split(':');
+ if(kind=='sl'){const a=isSq(k)?'min="0" max="1000" step="1"':`min="${SL[k][1]}" max="${SL[k][2]}" step="${SL[k][3]}"`;
+  return `<label class="fsl">${SL[k][0]}<output data-o="${k}"></output><input type="range" data-sl="${k}" ${a}></label>`}
+ const lb=kind=='vm'?'Vortex':fsLabel(f);
+ return `<button data-fi="${id}">${lb}</button>`}
+let fsPage=0;
+function buildFsBar(){const on=new Set(P.fsItems),pages=FS_PAGES.map(pg=>[pg,FSI.filter(f=>f[1]==pg&&on.has(f[0]))]).filter(p=>p[1].length);
+ $('fsPages').innerHTML=pages.map(([pg,items])=>`<div class="fspg" data-pg="${pg}">${items.map(fsCtl).join('')}</div>`).join('')||'<div class="fspg" data-pg="Controls"></div>';
+ const n=$('fsPages').children.length;$('fsDots').innerHTML='<i></i>'.repeat(n);$('fsPrev').hidden=$('fsNext').hidden=n<2;
+ fsPage=Math.min(fsPage,n-1);requestAnimationFrame(()=>goFsPage(fsPage,true));refreshFs()}
+function goFsPage(i,instant){const c=$('fsPages'),n=c.children.length;if(!n)return;fsPage=(i+n)%n;
+ c.scrollTo({left:fsPage*c.clientWidth,behavior:instant?'auto':'smooth'});markFsPage()}
+function markFsPage(){const c=$('fsPages');[...$('fsDots').children].forEach((d,j)=>d.classList.toggle('on',j==fsPage));$('fsTitle').textContent=c.children[fsPage]?.dataset.pg||''}
+$('fsPages').addEventListener('scroll',()=>{const c=$('fsPages');const i=Math.round(c.scrollLeft/Math.max(1,c.clientWidth));if(i!=fsPage){fsPage=i;markFsPage()}},{passive:true});
+$('fsPrev').onclick=()=>goFsPage(fsPage-1);$('fsNext').onclick=()=>goFsPage(fsPage+1);
+// fold the bar into a small pill; starts folded on phones, then remembers the last choice
+let fsMin=matchMedia('(max-width:600px)').matches;try{const v=localStorage.getItem('starbirth-fsmin');if(v!==null)fsMin=v=='1'}catch{}
+function setFsMin(m){fsMin=m;stage.classList.toggle('fsmin',m);try{localStorage.setItem('starbirth-fsmin',m?'1':'0')}catch{}if(!m)requestAnimationFrame(()=>goFsPage(fsPage,true))}
+$('fsHide').onclick=()=>setFsMin(true);$('fsShow').onclick=()=>setFsMin(false);$('fsPill2').onclick=()=>setPause(!paused);
+function refreshFs(){const bar=$('fsPages');if(!bar)return;
+ for(const el of bar.querySelectorAll('[data-sl]')){const k=el.dataset.sl;el.value=$('s_'+k).value;el.disabled=$('s_'+k).disabled}
+ for(const o of bar.querySelectorAll('[data-o]'))o.textContent=fmt(o.dataset.o,P[o.dataset.o]);
+ for(const b of bar.querySelectorAll('[data-fi]')){const [kind,k]=b.dataset.fi.split(':');
+  if(kind=='tool')b.setAttribute('aria-pressed',tool==k);
+  else if(kind=='tg'){b.setAttribute('aria-pressed',!!P[k]);if(k=='oGas')b.disabled=P.conserve}}}
+$('fsPages').addEventListener('input',e=>{const k=e.target.dataset?.sl;if(!k)return;const p=$('s_'+k);p.value=e.target.value;p.dispatchEvent(new Event('input'))});
+$('fsPages').addEventListener('click',e=>{const id=e.target.closest('[data-fi]')?.dataset.fi;if(!id)return;const [kind,k]=id.split(':');
+ if(kind=='tool')setTool(k);else if(kind=='gen')$(GENB[k]).click();else if(id=='step'){setPause(true);step()}
+ else if(kind=='tg')$('c_'+k).click();
+ else if(kind=='rand')randomize()
+ else if(kind=='pal'){const names=Object.keys(PALS),cur=names.findIndex(n=>PALS[n].every((c,i)=>c==P[Object.keys(COL)[i]]));$('pals').querySelector(`[data-p="${names[(cur+1)%names.length]}"]`).click()}
+ refreshFs()});
+function setTool(t){tool=t;for(const b of $('tools').children)b.setAttribute('aria-pressed',b.dataset.t==t);refreshFs()}
+$('tools').addEventListener('click',e=>{const t=e.target.dataset?.t;if(t)setTool(t)});
+function setPause(p){paused=p;$('pauseB').textContent=$('fsPause').textContent=$('fsPill2').textContent=p?'Resume':'Pause'}
+$('pauseB').onclick=()=>setPause(!paused);
+$('stepB').onclick=()=>{setPause(true);step()};
+addEventListener('keydown',e=>{if(e.target.tagName=='TEXTAREA'||e.target.tagName=='INPUT'&&!/checkbox|range|color/.test(e.target.type))return;
+ if(e.code=='Space'){e.preventDefault();setPause(!paused)}else if(e.key=='1')setTool('heat');else if(e.key=='2')setTool('gas');else if(e.key=='3')setTool('star');else if(e.key=='4')setTool('hole');else if(e.key=='f'||e.key=='F')toggleFs();else if(e.key=='Escape'&&fsOn)setFs(false)});
+
+/* ---------- fields ---------- */
+let gas=new Float32Array(N),heat=new Float32Array(N),vx=new Float32Array(N),vy=new Float32Array(N),
+ dens=new Float32Array(N),wx=new Float32Array(N),wy=new Float32Array(N),sw=new Float32Array(N),hb=new Float32Array(N),hw=new Float32Array(N),t1=new Float32Array(N),t2=new Float32Array(N);
+let nL=new Int32Array(N),nR=new Int32Array(N),nU=new Int32Array(N),nD=new Int32Array(N);
+function buildNbr(){const w=P.wrap;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;
+ nL[i]=y*W+(x>0?x-1:w?W-1:0);nR[i]=y*W+(x<W-1?x+1:w?0:W-1);
+ nU[i]=(y>0?y-1:w?H-1:0)*W+x;nD[i]=(y<H-1?y+1:w?0:H-1)*W+x}}
+buildNbr();
+let stars=[],flashes=[],tick=0,gAcc=0,totalMass=0,baseMass=0,gNow=0,pendLoss=0;
+
+function samp(f,px,py){
+ if(P.wrap){px=((px%W)+W)%W;py=((py%H)+H)%H}else{px=px<0?0:px>W-1.001?W-1.001:px;py=py<0?0:py>H-1.001?H-1.001:py}
+ const x0=px|0,y0=py|0,fx=px-x0,fy=py-y0,x1=x0+1>=W?(P.wrap?0:W-1):x0+1,y1=y0+1>=H?(P.wrap?0:H-1):y0+1;
+ const a=f[y0*W+x0],b=f[y0*W+x1],c=f[y1*W+x0],d=f[y1*W+x1];
+ return (a+(b-a)*fx)*(1-fy)+(c+(d-c)*fx)*fy}
+// grid cell for a position; integer-only math (the old float modulo was very slow with wrap on)
+function cellIdx(x,y){x=Math.round(x)|0;y=Math.round(y)|0;
+ if(P.wrap){if(x<0||x>=W){x%=W;if(x<0)x+=W}if(y<0||y>=H){y%=H;if(y<0)y+=H}}else if(x<0||y<0||x>=W||y>=H)return -1;return y*W+x}
+function splat(f,cx,cy,r,amt){
+ const R=Math.ceil(r*2),ws=[];let s=0;
+ for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const d2=dx*dx+dy*dy;if(d2>R*R)continue;
+  const i=cellIdx(cx+dx,cy+dy);if(i<0)continue;const w=Math.exp(-d2/(r*r));ws.push(i,w);s+=w}
+ if(!s)return;for(let k=0;k<ws.length;k+=2)f[ws[k]]+=amt*ws[k+1]/s}
+function takeGas(cx,cy,r,need){let a=0;const ids=[];
+ for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>r*r)continue;const i=cellIdx(cx+dx,cy+dy);if(i>=0){ids.push(i);a+=gas[i]}}
+ if(a<=0)return 0;const f=Math.min(1,need/a);for(const i of ids)gas[i]*=1-f;return a*f}
+
+/* ---------- generators ---------- */
+let seed=1;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+function fbm(oct,base){
+ const out=new Float32Array(N);let amp=1,tot=0;
+ for(let o=0;o<oct;o++){const cs=Math.max(2,base>>o),gw=Math.ceil(W/cs)+2,gh=Math.ceil(H/cs)+2,g=new Float32Array(gw*gh);
+  for(let i=0;i<g.length;i++)g[i]=rnd();
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const gx=x/cs,gy=y/cs,x0=gx|0,y0=gy|0;let fx=gx-x0,fy=gy-y0;
+   fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);const a=g[y0*gw+x0],b=g[y0*gw+x0+1],c=g[(y0+1)*gw+x0],d=g[(y0+1)*gw+x0+1];
+   out[y*W+x]+=amp*((a+(b-a)*fx)*(1-fy)+(c+(d-c)*fx)*fy)}
+  tot+=amp;amp*=.6}
+ for(let i=0;i<N;i++)out[i]/=tot;return out}
+let holes=[];
+function clearAll(){gas.fill(0);heat.fill(0);vx.fill(0);vy.fill(0);stars=[];flashes=[];holes=[];whites=[];pulsars=[];waves=[];mags=[];pnebs=[];wds=[];jets=[];kilonovas=0;wdSNs=0;lastWdSN=-1e9;mergers=0;clashes=0;tick=0}
+// star masses: lognormal, mostly red dwarfs, few hot stars
+function imf(){let tot=0;for(const c of MIX)tot+=Math.max(0,P['mix'+c[0]]);
+ let c=MIX[6];if(tot>0){let r=rnd()*tot;for(const x of MIX){r-=Math.max(0,P['mix'+x[0]]);if(r<0){c=x;break}}}
+ return massIn(c[1],c[2])}
+// realistic mass within a class: the lognormal initial mass function (mean ln m -1.3, sigma 0.8)
+// limited to the class's mass range, sampled by rejection in z = (ln m + 1.3) / 0.8
+function massIn(lo,hi){const za=(Math.log(lo)+1.3)/.8,zb=(Math.log(hi)+1.3)/.8,z0=za>0?za:zb<0?zb:0;
+ for(let k=0;k<2000;k++){const z=za+(zb-za)*rnd();if(rnd()<Math.exp((z0*z0-z*z)/2))return Math.exp(z*.8-1.3)}
+ return lo}
+// lifetime by class, from how long each type survived in the original running live (relative to red dwarfs):
+// K, G and F stars die off soonest, so red dwarfs slowly take over; A stars hold on; B and O burn out fast
+let LIFEF=[.15,.3,1.5,.6,.5,.45,1];
+function lifeOf(m){let i=6;for(let k=0;k<MIX.length;k++)if(m>=MIX[k][1]){i=k;break}
+ return P.life*Math.max(300,K.lifeM*LIFEF[i])*(0.5+Math.random())} // wide spread, so stars born together don't all die together
+function teff(m){return Math.min(42000,Math.max(2600,5800*Math.pow(m,0.55)))}
+function addStar(x,y,m){const s={x,y,m,age:0,life:lifeOf(m),giant:false,T:teff(m)};stars.push(s);return s}
+function normGas(mean){let g=0;for(let i=0;i<N;i++)g+=gas[i];const k=mean*N/(g||1);for(let i=0;i<N;i++)gas[i]*=k}
+function grain(){const g=new Float32Array(N);for(let i=0;i<N;i++)g[i]=rnd();for(let i=0;i<N;i++)t1[i]=(g[i]*2+g[nR[i]]+g[nD[i]])/4;return t1}
+let lastGen='neb';
+const gens={
+ flat(){gas.fill(GAS_MEAN)},
+ neb(){const a=fbm(4,64),f=grain();for(let i=0;i<N;i++)gas[i]=Math.max(0,1+1.5*(a[i]-.5)+.9*(f[i]-.5));normGas(GAS_MEAN)},
+ star(){gens.neb();for(let i=0;i<N;i++)gas[i]*=.7;for(let k=0;k<400;k++){const s=addStar(rnd()*W,rnd()*H,imf());s.age=rnd()*s.life*.9}},
+ // the field starts as a small, lumpy, white-hot fireball; space then stretches it out (see step)
+ bang(){const cx=W/2,cy=H/2,n=4+Math.floor(rnd()*4),bl=[];
+  // several off-center hot lumps of random size, weight and heat, so every Big Bang comes out lopsided
+  for(let k=0;k<n;k++){const a=rnd()*6.283,r=rnd()*K.bbSpread;bl.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r,3+rnd()*4,.4+rnd()*1.2,.5+rnd()])}
+  const fine=fbm(3,8);
+  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){let g=0,h=0;
+   for(const [bx,by,sg,wt,ht] of bl){const d2=(x+.5-bx)**2+(y+.5-by)**2,e=wt*Math.exp(-d2/(2*sg*sg));g+=e;h+=e*ht}
+   g*=.8+.4*fine[i];gas[i]=g;t2[i]=g>1e-9?h/g:1}
+  normGas(GAS_MEAN);for(let i=0;i<N;i++)heat[i]=gas[i]*K.bbT*t2[i];
+  // a veined, web-like seed pattern (ridged noise at two scales), worked into the gas gradually as it cools
+  const a=fbm(5,56),b=fbm(4,22),rg=v=>{const r=1-Math.abs(2*v-1);return r*r*r};prim=new Float32Array(N);let m=0,q=0;
+  for(let i=0;i<N;i++){prim[i]=.65*rg(a[i])+.35*rg(b[i]);m+=prim[i]}m/=N;for(let i=0;i<N;i++){prim[i]-=m;q+=prim[i]*prim[i]}q=Math.sqrt(q/N)||1;for(let i=0;i<N;i++)prim[i]/=q},
+ bar(){const n=fbm(4,48),f=grain(),cx=W/2,cy=H/2,a=0.5,ca=Math.cos(a),sa=Math.sin(a);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const dx=x-cx,dy=y-cy,u=dx*ca+dy*sa,v=-dx*sa+dy*ca,i=y*W+x;
+   gas[i]=(Math.exp(-((u/(W*.33))**2+(v/(H*.08))**2)*1.6)*1.3+.12)*(.6+.8*n[i])*(.8+.4*f[i]);
+   vx[i]=-dy*.01;vy[i]=dx*.01}
+  normGas(GAS_MEAN)}};
+let bangOn=false,prim=null;
+const smooth=(a,b,t)=>{const x=Math.min(1,Math.max(0,(t-a)/(b-a)));return x*x*(3-2*x)};
+function stretch(f){const cx=W/2,cy=H/2;let g0=0,g1=0;
+ for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){const px=cx+(x+.5-cx)/f-.5,py=cy+(y+.5-cy)/f-.5;
+  if(px<0||py<0||px>W-1||py>H-1){t1[i]=0;t2[i]=0}else{t1[i]=samp(gas,px,py);t2[i]=samp(heat,px,py)}g0+=gas[i];g1+=t1[i]}
+ const k=g1>0?g0/g1:1;for(let i=0;i<N;i++){gas[i]=t1[i]*k;heat[i]=t2[i]*k}}
+function generate(g){lastGen=g;bangOn=g=='bang';seed=(Math.random()*4294967296)>>>0;clearAll();gens[g]();recountMass();baseMass=totalMass;gNow=totalMass;pendLoss=0}
+const holeMass=()=>{let h=0;for(const b of holes)h+=b.m;for(const w of whites)h+=Math.max(0,w.m);for(const d of wds)h+=d.m;return h}; // compact objects hold mass too
+function recountMass(){let g=0;for(let i=0;i<N;i++)g+=gas[i];let sm=0;for(const s of stars)sm+=s.m;totalMass=g+sm*MPS+holeMass()}
+$('gNeb').onclick=()=>generate('neb');$('gStar').onclick=()=>generate('star');$('gBar').onclick=()=>generate('bar');$('gBang').onclick=()=>generate('bang');
+$('reset').onclick=()=>generate('flat');
+
+/* ---------- simulation ---------- */
+const K={wdGap:1500,pulKick:.08,pulDrag:.998,bpReach:80,bpG:.005,bpSpin:1.5,knHeat:2500,knR:12,wpReach:40,wpPush:.006,wpSpin:.004,wpMaxW:.12,pnLife:360,pnR:9,pnPush:.04,pnHeat:.08,wdMax:120,wdAcc:.0015,wdAccD:.9,wdLimit:3,wdHeat:1500,wdR:22,jetChance:.12,jetLife:300,jetL:11,jetPush:.05,jetHeat:.005,qFeed:.9,qL:55,qHeat:.12,qPush:.06,magChance:.3,magLife:4200,magR:8,magHeat:400,vpReach:1.2,vpArm:1.5,crT:60,bhStarve:.07,bhStarveT:960,bhStarveGrace:240,bhVcrit:.6,VGs:.45,novaM:4,pblur:3,sG:.015,sDamp:.995,sDrag:.02,sVmax:.4,vecS:30,cSink:3,bwReach:80,bwG:.012,bwPush:.06,oHs:1,oPG:20,oTool:.25,gdS:.0003,hdS:.01,cS:.00006,oCS:.000047,oHS:.3,oRC:0,leak:1,leakH:1,leakMax:2,oSink:8,bhGlut:.9,bmClose:30,bmCloseDrag:.06,bmReach:90,bmG:.01,bmSoft:10,bmSpin:.6,bmDrag:.99,bmVmax:.5,bmKick:.5,bmWave:.05,bmWaveR:110,bmWaveV:1.2,rogueV:.22,whLife:2400,whReach:16,whPush:.06,whS:.12,whHeat:25,pulMax:12,pulW0:.045,pulSpin:.00025,pulWmin:.006,pulLife:4800,pulL:34,pulHeat:.3,pulPush:.1,bhWarn:180,bhBurstRmax:45,bhBurstGrow:1.2,bhBurstHeat:60,bhBurstPush:1.2,bhMax:6,bhEvery:30,bhTries:200,bhDense:1.2,bhSpScale:.4,bhGap:20,bhR0:1.3,bhRg:.12,bhG:.2,bhSoft:4,bhSpin:.7,bhReach:26,bhEat:.25,bhHeat:30,bhS:.25,bhM0:20,bbR:2.5,bbV:0,bbT:40,bbNoise:.8,bbCool:.012,bbE:.0068,bbP1:900,bbG0:200,bbG1:1100,bbI0:150,bbI1:900,bbIA:.0022,bbF0:550,bbF1:2400,bbEnd:2400,bbHubT:600,bbSpread:15,bbCoolT:900,sa:.8,capD:.9,pitch:3,cps:.004,gth:.42,gw:.06,ctf:1.5,ct:.13,cg:.0052,crs:10,crc:8,cro:22,cm:.15,wR:14,wr0:2,vdamp:.92,heatTool:8,gasTool:4,hmixOn:4,boost:10,hwide:6,tform:3,rcSat:1,hmix:0,novaRmax:30,novaGrow:3,flashLife:90,sig:.8,hblur:1,lifeCap:4000,lifeM:3000,lifeP:.6,gblur:8,G:.19,PV:.075,VG:1,PH:.06,damp:.8,vmax:.9,thr:.55,rate:.0011,hmax:20,lum:.008,novaHeat:13000,novaPush:.25,heatShow:.9,radCool:.0015,glow:.06,tempScale:4};
+function blur(src,dst,passes){
+ let a=src;for(let p=0;p<passes;p++){
+  for(let i=0;i<N;i++)t1[i]=(a[nL[i]]+2*a[i]+a[nR[i]])*.25;
+  for(let i=0;i<N;i++)dst[i]=(t1[nU[i]]+2*t1[i]+t1[nD[i]])*.25;a=dst}}
+// donor-cell finite-volume advection: conserves mass, compresses where flows converge,
+// spreads where they diverge; outflow is capped so no cell goes negative
+let fxF=new Float32Array(N),fyF=new Float32Array(N),scl=new Float32Array(N);
+function faces(){
+ for(let i=0;i<N;i++){const R=nR[i],D=nD[i];fxF[i]=R==i?0:(vx[i]+vx[R])*.5;fyF[i]=D==i?0:(vy[i]+vy[D])*.5}
+ for(let i=0;i<N;i++){const L=nL[i],U=nU[i];let o=(fxF[i]>0?fxF[i]:0)+(fyF[i]>0?fyF[i]:0);
+  if(L!=i&&fxF[L]<0)o-=fxF[L];if(U!=i&&fyF[U]<0)o-=fyF[U];scl[i]=o>1?1/o:1}}
+function advect(src,dst){dst.set(src);
+ for(let i=0;i<N;i++){
+  let f=fxF[i];if(f){const R=nR[i],q=f>0?f*src[i]*scl[i]:f*src[R]*scl[R];dst[i]-=q;dst[R]+=q}
+  f=fyF[i];if(f){const D=nD[i],q=f>0?f*src[i]*scl[i]:f*src[D]*scl[D];dst[i]-=q;dst[D]+=q}}}
+// vortex gravity: a divergence-free swirl, moved by back-tracing so it has no preferred grid direction
+let wOn=false;
+// vortex gravity: every star whirls the gas around it, fast close in and slower farther out;
+// that difference in speed winds rings and outflows into spiral arms, and crowded stars add up to big eddies
+// center vortex: a fixed point at the middle of the field that spins the gas (fast near the middle,
+// slower outward, so infalling gas winds into arms) and pulls it inward; a slight four-way unevenness seeds four arms
+let spE=new Float32Array(N),spA=new Float32Array(N),spM=new Float32Array(N),rdM=new Float32Array(N),tnX=new Float32Array(N),tnY=new Float32Array(N),rdX=new Float32Array(N),rdY=new Float32Array(N);
+let armsBuilt=null;
+// as in the original: the inward pull and the spiral wave stay in a core around the center, while the spin reaches
+// much farther and fades gently, so the galaxy grows from the middle and its expanding rings get wound into arms
+// vortex pressure (as in the original) shapes the arms: below 20 they reach farther and pull harder, above 20 the galaxy stays compact
+// vortex pressure, as in the original: its sign sets the spin direction (positive clockwise), its size the strength; 0 means no vortex
+const vpS=()=>P.vortexP<0?-1:1,vpM=()=>Math.sqrt(Math.abs(P.vortexP)/20);
+function buildCenter(){armsBuilt=P.arms;vpBuilt=vpS();const sg=vpS(),cx=W/2,cy=H/2,rs=K.crs,ro=K.cro,crT=K.crT;
+ for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){const dx=x+.5-cx,dy=y+.5-cy,r=Math.hypot(dx,dy)||1e-6,th=Math.atan2(dy,dx),out=1/(1+(r/ro)**4);
+  const T=r/(r+K.crc)/(1+r/crT),F=2*rs*r/(r*r+rs*rs)*out;spA[i]=P.arms*th-sg*K.pitch*Math.log(r+1);spE[i]=out*Math.min(1,r/12);
+  rdM[i]=F;tnX[i]=-dy/r*T*sg;tnY[i]=dx/r*T*sg;rdX[i]=-dx/r*F;rdY[i]=-dy/r*F}}
+let wk=null,spPh=0,vpBuilt=null; // precomputed whirl kernel: offsets and tangential weights
+function starWhirl(VW){
+ if(!wk||wk.R!=K.wR||wk.r0!=K.wr0){const R=K.wR,r0=K.wr0*K.wr0,o=[],kx=[],ky=[],ox=[],oy=[];
+  for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const d2=dx*dx+dy*dy;if(d2>R*R||!d2)continue;const d=Math.sqrt(d2),f=1-d/R,k=f*f/(d2+r0);ox.push(dx);oy.push(dy);kx.push(-dy*k);ky.push(dx*k)}
+  wk={R,r0:K.wr0,ox:Int16Array.from(ox),oy:Int16Array.from(oy),kx:Float32Array.from(kx),ky:Float32Array.from(ky)}}
+ wx.fill(0);wy.fill(0);const {R,ox,oy,kx,ky}=wk,n=ox.length;
+ for(const s of stars){const amp=VW*Math.sqrt(s.m),cx=Math.round(s.x),cy=Math.round(s.y);
+  if(cx>=R&&cy>=R&&cx<W-R&&cy<H-R){const c=cy*W+cx;for(let k=0;k<n;k++){const i=c+oy[k]*W+ox[k];wx[i]+=amp*kx[k];wy[i]+=amp*ky[k]}}
+  else for(let k=0;k<n;k++){const i=cellIdx(cx+ox[k],cy+oy[k]);if(i>=0){wx[i]+=amp*kx[k];wy[i]+=amp*ky[k]}}}
+}
+function capW(){for(let i=0;i<N;i++){const q=wx[i]*wx[i]+wy[i]*wy[i];if(q>.81){const k=.9/Math.sqrt(q);wx[i]*=k;wy[i]*=k}}}
+// cubic (Catmull-Rom) back-trace: keeps filaments sharp while they wind up; clamped to its neighbors so it never overshoots
+function cr(a,b,c,d,t){return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))}
+const xi=new Int32Array(4),yi=new Int32Array(4);
+function swirl(f,lin){const w=P.wrap; // lin: cheaper bilinear sampling, fine for soft fields like heat
+ for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){
+  const ux=wx[i],uy=wy[i];if(ux*ux+uy*uy<1e-6){sw[i]=f[i];continue}
+  let px=x-ux,py=y-uy;
+  if(w){px=((px%W)+W)%W;py=((py%H)+H)%H}else{px=px<0?0:px>W-1?W-1:px;py=py<0?0:py>H-1?H-1:py}
+  const x1=px|0,y1=py|0,fx=px-x1,fy=py-y1;
+  if(lin){const x2=w?(x1+1)%W:Math.min(W-1,x1+1),y2=(w?(y1+1)%H:Math.min(H-1,y1+1))*W,r1=y1*W,a=f[r1+x1],b=f[r1+x2];sw[i]=a+(b-a)*fx+fy*(f[y2+x1]+(f[y2+x2]-f[y2+x1])*fx-a-(b-a)*fx);continue}
+  for(let k=0;k<4;k++){let a=x1-1+k,b=y1-1+k;xi[k]=w?(a+W)%W:a<0?0:a>=W?W-1:a;yi[k]=(w?(b+H)%H:b<0?0:b>=H?H-1:b)*W}
+  const r0=yi[0],r1=yi[1],r2=yi[2],r3=yi[3],c0=xi[0],c1=xi[1],c2=xi[2],c3=xi[3];
+  const a1=f[r1+c1],b1=f[r1+c2],a2=f[r2+c1],b2=f[r2+c2];
+  const lo=Math.min(a1,b1,a2,b2),hi=Math.max(a1,b1,a2,b2);
+  const o=cr(cr(f[r0+c0],f[r0+c1],f[r0+c2],f[r0+c3],fx),cr(f[r1+c0],a1,b1,f[r1+c3],fx),cr(f[r2+c0],a2,b2,f[r2+c3],fx),cr(f[r3+c0],f[r3+c1],f[r3+c2],f[r3+c3],fx),fy);
+  sw[i]=o<lo?lo:o>hi?hi:o}
+ f.set(sw)}
+// black holes: pull gas and stars in with a spin (an accretion swirl), swallow whatever crosses the edge,
+// and heat the infalling gas; they grow as they feed, and their mass still counts toward the total
+const wd=(d,L)=>P.wrap?d-L*Math.round(d/L):d; // shortest offset, across the edge when wrapping
+// draw something at x,y and, when wrapping, again on the far side of any edge it overlaps
+function wrapAt(x,y,rad,fn){fn(x,y);if(!P.wrap)return;const xs=[0],ys=[0];if(x-rad<0)xs.push(W);if(x+rad>W)xs.push(-W);if(y-rad<0)ys.push(H);if(y+rad>H)ys.push(-H);
+ for(const a of xs)for(const b of ys)if(a||b)fn(x+a,y+b)}
+const holeR=b=>(K.bhR0+K.bhRg*Math.sqrt(b.m))*(1-.6*(b.dy||0));
+// a small share of new holes are rogue: born moving, they drift across the field eating a trail
+const newHole=(x,y,m)=>{const b={x,y,m,feed:0,age:0,lr:.9+.2*Math.random(),dy:0,vx:0,vy:0,ix:0,iy:0};
+ if(Math.random()<P.rogue){const a=Math.random()*6.283,v=K.rogueV*(.7+.6*Math.random());b.vx=Math.cos(a)*v;b.vy=Math.sin(a)*v;b.rogue=1}return b};
+function drift(o){if(!o.vx&&!o.vy)return;o.x+=o.vx;o.y+=o.vy;
+ if(P.wrap){o.x=((o.x%W)+W)%W;o.y=((o.y%H)+H)%H}
+ else{if(o.x<1||o.x>W-1){o.vx=-o.vx;o.x=Math.min(W-1,Math.max(1,o.x))}if(o.y<1||o.y>H-1){o.vy=-o.vy;o.y=Math.min(H-1,Math.max(1,o.y))}}}
+const holeLife=b=>b.doomAt!=null?b.doomAt:P.bhLife>=125?Infinity:P.bhLife*120*b.lr;
+// a dying hole bursts: all its mass comes back out as a hot, fast shell that slams into the gas around it
+function holeBurst(b){const e=b.m,R=Math.min(K.bhBurstRmax,6+K.bhBurstGrow*Math.sqrt(e));
+ splat(gas,b.x,b.y,R*.3,e);splat(heat,b.x,b.y,R*.45,e*K.bhBurstHeat);
+ const RR=Math.ceil(R*1.7),w2=R*R,cx=Math.round(b.x),cy=Math.round(b.y);
+ for(let dy=-RR;dy<=RR;dy++)for(let dx=-RR;dx<=RR;dx++){const ox=cx+dx-b.x,oy=cy+dy-b.y,d2=ox*ox+oy*oy;if(d2<.25||d2>RR*RR)continue;const i=cellIdx(cx+dx,cy+dy);if(i<0)continue;
+  const d=Math.sqrt(d2),k=K.bhBurstPush*Math.exp(-d2/w2)*Math.min(1,d/3)/d;vx[i]+=ox*k;vy[i]+=oy*k}
+ flashes.push({x:b.x,y:b.y,t:0,r:R*1.6,big:1})}
+function holeAge(){const keep=[];
+ for(const b of holes){b.age++;drift(b);
+  // a hole that has swallowed nearly everything can't last: it starts dying at once, even if set to live forever
+  if(b.doomAt==null&&b.m>=K.bhGlut*totalMass&&holeLife(b)-b.age>K.bhWarn)b.doomAt=b.age+K.bhWarn;
+  // starving: every half second a hole checks how much gas lies within its reach, discounted by its speed
+  // (a fast hole can't feed); if that stays scarce for a few seconds, it starts dying
+  if(b.doomAt==null&&b.age%60==0&&b.age>=K.bhStarveGrace){let g=0,n=0;const R=K.bhReach;
+   for(let k=0;k<24;k++){const a=k*.2618,r=R*(.35+.65*((k*7)%24)/23);g+=samp(gas,b.x+Math.cos(a)*r,b.y+Math.sin(a)*r);n++}
+   const v=Math.hypot((b.vx||0)+(b.ix||0),(b.vy||0)+(b.iy||0)),food=(g/n)*Math.max(0,1-v/K.bhVcrit),mean=Math.max(1e-6,totalMass/N);
+   b.food=food/mean;b.hungry=food<K.bhStarve*mean?(b.hungry||0)+60:0;
+   if(b.hungry>=K.bhStarveT&&holeLife(b)-b.age>K.bhWarn)b.doomAt=b.age+K.bhWarn}
+  const L=holeLife(b),left=L-b.age;b.dy=left<K.bhWarn?Math.min(1,1-left/K.bhWarn):0;
+  if(b.age>=L){ // at the end of its life a black hole either bursts or, by chance, turns into a white hole
+   if(P.whites&&Math.random()<P.whChance){whites.push({x:b.x,y:b.y,m:b.m,m0:b.m,vx:b.vx,vy:b.vy,age:0,a:Math.random()*6.283,life:K.whLife*(.9+.2*Math.random())*(1+Math.sqrt(b.m)/40)});
+    flashes.push({x:b.x,y:b.y,t:0,r:8+Math.sqrt(b.m)*.4,big:1})}
+   else holeBurst(b);continue}
+  keep.push(b)}holes=keep}
+// black holes attract each other; with the swirl they spiral in rather than falling straight together.
+// when two touch they merge: the masses add, a gravitational-wave ripple rolls out through the gas, and the merged hole gets a recoil kick
+let waves=[],mergers=0;
+function holeInteract(){const n=holes.length;
+ if(whites.length)blackWhite();
+ for(let a=0;a<n;a++)for(let c=a+1;c<n;c++){const A=holes[a],B=holes[c];if(A.gone||B.gone)continue;
+  const dx=wd(B.x-A.x,W),dy=wd(B.y-A.y,H),d2=dx*dx+dy*dy,d=Math.sqrt(d2)||1e-6,ra=holeR(A),rb=holeR(B);
+  if(d<(ra+rb)*1.1+3){merge(A,B);continue}
+  if(d<K.bmClose){const c=1-K.bmCloseDrag*(1-d/K.bmClose);A.ix*=c;A.iy*=c;B.ix*=c;B.iy*=c} // close in, they shed speed and spiral down instead of flying past
+  if(d>K.bmReach)continue;const f=1-d/K.bmReach,k=K.bmG*f/(d+K.bmSoft),ux=dx/d,uy=dy/d,sa=Math.sqrt(A.m),sb=Math.sqrt(B.m);
+  // pull plus a sideways part, so pairs orbit and slowly spiral together
+  A.ix+=k*sb*(ux-K.bmSpin*uy);A.iy+=k*sb*(uy+K.bmSpin*ux);B.ix-=k*sa*(ux-K.bmSpin*uy);B.iy-=k*sa*(uy+K.bmSpin*ux)}
+ if(holes.some(b=>b.gone))holes=holes.filter(b=>!b.gone);
+ for(const b of holes){if(!b.ix&&!b.iy)continue;b.ix*=K.bmDrag;b.iy*=K.bmDrag;const v=Math.hypot(b.ix,b.iy);if(v>K.bmVmax){b.ix*=K.bmVmax/v;b.iy*=K.bmVmax/v}
+  b.x+=b.ix;b.y+=b.iy;if(P.wrap){b.x=((b.x%W)+W)%W;b.y=((b.y%H)+H)%H}else{b.x=Math.min(W-1,Math.max(1,b.x));b.y=Math.min(H-1,Math.max(1,b.y))}}}
+// black and white holes: gravity draws a black hole in, but the white hole's outflow pushes back hard up close,
+// so a small black hole hovers at a distance, feeding on the outflow; one heavy enough to push through collides,
+// and the two cancel out in a huge burst that throws all their mass back out
+let clashes=0;
+function blackWhite(){
+ for(const b of holes){if(b.gone)continue;for(const w of whites){if(w.gone)continue;
+  const dx=wd(w.x-b.x,W),dy=wd(w.y-b.y,H),d=Math.hypot(dx,dy)||1e-6,rb=holeR(b),rw=whiteR(w);
+  if(d<rb+rw+2){clash(b,w);break}
+  if(d>K.bwReach)continue;const f=1-d/K.bwReach,ux=dx/d,uy=dy/d,sw=Math.sqrt(Math.max(1,w.m0)),share=w.m/(w.m+b.m);
+  const a=K.bwG*sw*f/(d+K.bmSoft)-K.bwPush*sw*share*f*f/(d+2); // pull from afar, shove back up close
+  b.ix+=a*(ux-K.bmSpin*.5*uy);b.iy+=a*(uy+K.bmSpin*.5*ux);
+  if(d<K.bmClose){const c=1-K.bmCloseDrag*.5*(1-d/K.bmClose);b.ix*=c;b.iy*=c}}}
+ if(whites.some(w=>w.gone))whites=whites.filter(w=>!w.gone)}
+function clash(b,w){const M=b.m+Math.max(0,w.m),x=b.x+wd(w.x-b.x,W)*.5,y=b.y+wd(w.y-b.y,H)*.5;b.gone=w.gone=1;clashes++;
+ holeBurst({x,y,m:M});waves.push({x,y,r:2,amp:K.bmWave*2,max:K.bmWaveR*1.3});flashes.push({x,y,t:0,r:Math.min(30,10+Math.sqrt(M)*.5),big:1})}
+function merge(A,B){const big=A.m>=B.m?A:B,sm=big===A?B:A,M=A.m+B.m,q=sm.m/big.m;
+ big.x=(big.x*big.m+(big.x+wd(sm.x-big.x,W))*sm.m)/M;big.y=(big.y*big.m+(big.y+wd(sm.y-big.y,H))*sm.m)/M;
+ if(P.wrap){big.x=((big.x%W)+W)%W;big.y=((big.y%H)+H)%H}
+ big.ix=(big.ix*big.m+sm.ix*sm.m)/M;big.iy=(big.iy*big.m+sm.iy*sm.m)/M;big.vx=(big.vx*big.m+sm.vx*sm.m)/M;big.vy=(big.vy*big.m+sm.vy*sm.m)/M;
+ big.m=M;big.feed+=sm.feed+5;big.age=Math.min(big.age,sm.age);big.rogue=big.rogue||sm.rogue;sm.gone=1;mergers++;
+ // recoil: strongest for near-equal pairs; a hard enough kick turns the merged hole rogue
+ const kick=K.bmKick*4*q/((1+q)*(1+q))*(.4+.6*Math.random()),a=Math.random()*6.283;
+ if(kick>K.rogueV*.4){big.vx+=Math.cos(a)*kick;big.vy+=Math.sin(a)*kick;big.rogue=1}
+ waves.push({x:big.x,y:big.y,r:2,amp:K.bmWave*Math.min(2,Math.sqrt(M)/6)*(.5+q),max:K.bmWaveR});
+ flashes.push({x:big.x,y:big.y,t:0,r:Math.min(18,6+Math.sqrt(M)*.3),big:1})}
+// a gravitational-wave ripple: a thin expanding ring that nudges gas outward as it passes
+function waveStep(){const keep=[];
+ for(const w of waves){w.r+=K.bmWaveV;const fade=1-w.r/w.max;if(fade<=0)continue;const a=w.amp*fade,n=Math.ceil(6.283*w.r);
+  for(let k=0;k<n;k++){const t=k/n*6.283,c=Math.cos(t),sn=Math.sin(t);
+   for(let o=-1;o<=1;o++){const i=cellIdx(w.x+c*(w.r+o),w.y+sn*(w.r+o));if(i>=0){const s=a*(o?.5:1)*(1+.5*Math.sin(t*2+w.r*.3));vx[i]+=c*s;vy[i]+=sn*s}}}
+  keep.push(w)}waves=keep}
+// white holes: the reverse of a black hole; nothing can get in, it shoves gas and stars away and pours its mass back out until empty
+let whites=[];
+const whiteR=w=>(K.bhR0+K.bhRg*Math.sqrt(Math.max(0,w.m)))*1.15+.6;
+function whiteStep(){const keep=[],vm=K.vmax;
+ for(const w of whites){w.age++;w.a+=.006;drift(w);const re=whiteR(w);
+  const out=Math.min(w.m,w.m0/w.life*P.whPour*(1+.4*Math.sin(w.age*.07)));w.m-=out; // pour speed scales how fast it empties
+  if(out>0){splat(gas,w.x,w.y,re*1.3,out);splat(heat,w.x,w.y,re*2,out*K.whHeat)}
+  const R=Math.min(45,K.whReach+re*3),st=K.whPush*Math.sqrt(w.m0),cx=Math.round(w.x),cy=Math.round(w.y);
+  for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const ox=cx+dx-w.x,oy=cy+dy-w.y,d2=ox*ox+oy*oy;if(d2>R*R||d2<.01)continue;const i=cellIdx(cx+dx,cy+dy);if(i<0)continue;
+   const d=Math.sqrt(d2),f=1-d/R,a=st*f*f/(d2+4);let p=vx[i]+a*ox/d,q=vy[i]+a*oy/d;const sp=p*p+q*q;if(sp>vm*vm){const k=vm/Math.sqrt(sp);p*=k;q*=k}vx[i]=p;vy[i]=q}
+  if(w.m<.5||w.age>w.life*1.3/P.whPour){if(w.m>0)splat(gas,w.x,w.y,re*2,w.m);flashes.push({x:w.x,y:w.y,t:0,r:re*3,big:1});continue}
+  keep.push(w)}whites=keep}
+function whiteStar(s){for(const w of whites){const dx=wd(s.x-w.x,W),dy=wd(s.y-w.y,H),d=Math.hypot(dx,dy)||1e-6,re=whiteR(w),R=Math.min(45,K.whReach+re*3);
+  if(d<R){const v=Math.min(.8,K.whS*Math.sqrt(w.m0)/(d+2)+(d<re*1.6?.5:0));s.x+=dx/d*v;s.y+=dy/d*v}}}
+// pulsars: spinning neutron stars left by some novas; two lighthouse beams heat the gas they sweep, then they spin down and fade
+let lastWdSN=-1e9,pulsars=[],mags=[],pnebs=[],wds=[],jets=[],kilonovas=0,wdSNs=0;
+function pulsarStep(){const keep=[],L=K.pulL;
+ for(const p of pulsars){p.age++;if(p.vx==null){p.vx=0;p.vy=0}if(!moveCompact(p,true))continue;p.a+=p.w;p.w*=1-K.pulSpin;const pw=Math.max(0,1-p.age/p.life);if(pw<=0||p.w<K.pulWmin)continue;
+  for(let side=0;side<2;side++){const ang=p.a+side*Math.PI,cxd=Math.cos(ang),syd=Math.sin(ang);
+   for(let r=2;r<=L;r+=1.6){const x=p.x+cxd*r,y=p.y+syd*r;splat(heat,x,y,.9,K.pulHeat*pw*(1-.5*r/L));const i=cellIdx(x,y);if(i>=0){vx[i]+=cxd*K.pulPush*pw;vy[i]+=syd*K.pulPush*pw}}}
+  keep.push(p)}pulsars=keep}
+// moving compact objects: drift with their own velocity, feel black holes (devour) and white holes (revive)
+function moveCompact(o,isPulsar){
+ if(P.bhPulsar)for(const b of holes){const dx=wd(b.x-o.x,W),dy=wd(b.y-o.y,H),d=Math.hypot(dx,dy)||1e-6;
+  if(d<holeR(b)*2+3){kilonova(o,b);return false}
+  if(d<K.bpReach){const f=1-d/K.bpReach,a=K.bpG*Math.sqrt(b.m)*f/(d+4),ux=dx/d,uy=dy/d;o.vx+=a*ux;o.vy+=a*uy;
+   // a sideways nudge only until it's moving at about orbital speed; after that drag lets the orbit decay into a spiral
+   const vt=-o.vx*uy+o.vy*ux,tgt=Math.sqrt(a*d)*.85;if(vt<tgt){const k=Math.min(tgt-vt,a*K.bpSpin);o.vx+=-uy*k;o.vy+=ux*k}
+   const c=1-.006*f-(d<30?.05*(1-d/30):0);o.vx*=c;o.vy*=c}} // close in, the orbit decays and the pulsar spirals down
+ if(P.whPulsar)for(const w of whites){const dx=wd(o.x-w.x,W),dy=wd(o.y-w.y,H),d=Math.hypot(dx,dy)||1e-6;
+  if(d<K.wpReach){const f=1-d/K.wpReach;o.vx+=K.wpPush*f*dx/d;o.vy+=K.wpPush*f*dy/d;
+   if(isPulsar){o.w+=Math.sign(o.w||1)*K.wpSpin*f;if(Math.abs(o.w)>K.wpMaxW)o.w=Math.sign(o.w)*K.wpMaxW;o.age=Math.max(0,o.age-2*f);o.rev=1}}} // feeding spins a pulsar back up
+ o.vx*=K.pulDrag;o.vy*=K.pulDrag;const sp=Math.hypot(o.vx,o.vy);if(sp>.5){o.vx*=.5/sp;o.vy*=.5/sp}drift(o);return true}
+function kilonova(o,b){kilonovas++;const x=o.x,y=o.y;splat(heat,x,y,K.knR,K.knHeat);
+ const R=K.knR*2;for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const d2=dx*dx+dy*dy;if(d2<1||d2>R*R)continue;const i=cellIdx(x+dx,y+dy);if(i<0)continue;const d=Math.sqrt(d2),f=.25*(1-d/R);vx[i]+=f*dx/d;vy[i]+=f*dy/d}
+ waves.push({x,y,r:2,amp:K.bmWave*1.5,max:K.bmWaveR});flashes.push({x,y,t:0,r:16,big:1,kn:1});b.feed+=2}
+function magStep(){const keep=[];
+ for(const g of mags){g.age++;if(!moveCompact(g,false))continue;const pw=Math.max(0,1-g.age/g.life);if(pw<=0)continue;
+  if(g.age>=g.next){g.next=g.age+120+Math.random()*360;g.flare=1;splat(heat,g.x,g.y,K.magR,K.magHeat*pw);flashes.push({x:g.x,y:g.y,t:0,r:K.magR*1.6,mag:1})} // sudden flare
+  if(g.flare>0)g.flare-=.03;keep.push(g)}mags=keep}
+function planetary(s){const m=s.m*MPS,keep=Math.min(m*.3,m);splat(gas,s.x,s.y,4,m-keep);splat(heat,s.x,s.y,3,K.pnHeat);
+ pnebs.push({x:s.x,y:s.y,t:0,life:K.pnLife*(.8+.4*Math.random()),hue:150+Math.random()*80,r0:K.pnR*(.7+.6*Math.random())});
+ if(wds.length>=K.wdMax){const o=wds.shift();splat(gas,o.x,o.y,2,o.m)}
+ wds.push({x:s.x,y:s.y,vx:s.vx||0,vy:s.vy||0,m:keep,acc:0,age:0})}
+function pnebStep(){const keep=[];for(const n of pnebs){n.t++;if(n.t>n.life)continue;
+  if(n.t<60){const r=n.r0*n.t/n.life*3+1,R=Math.ceil(r+1);for(let k=0;k<20;k++){const a=k*.314,i=cellIdx(n.x+Math.cos(a)*r,n.y+Math.sin(a)*r);if(i>=0){vx[i]+=Math.cos(a)*K.pnPush;vy[i]+=Math.sin(a)*K.pnPush}}}
+  keep.push(n)}pnebs=keep}
+function wdStep(){const keep=[];
+ for(const d of wds){d.age++;const u=samp(vx,d.x,d.y),v=samp(vy,d.x,d.y);d.vx=d.vx*.99+u*.01;d.vy=d.vy*.99+v*.01;drift(d);
+  if(P.wdSN){const i=cellIdx(d.x,d.y);if(i>=0&&gas[i]>K.wdAccD){const t=gas[i]*K.wdAcc;gas[i]-=t;d.m+=t;d.acc+=t}} // gathers gas from dense surroundings
+  if(P.wdSN&&d.acc>=K.wdLimit)d.acc=K.wdLimit; // full: waits its turn
+  if(P.wdSN&&d.acc>=K.wdLimit&&tick-lastWdSN>K.wdGap&&Math.random()<.01*P.wdChance){wdSNs++;lastWdSN=tick; // supernovae stay rare: at most one every few seconds
+  splat(heat,d.x,d.y,K.wdR*.5,K.wdHeat);splat(gas,d.x,d.y,4,d.m); // a white-dwarf supernova: blows itself apart
+   const R=K.wdR;for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const d2=dx*dx+dy*dy;if(d2<1||d2>R*R)continue;const i=cellIdx(d.x+dx,d.y+dy);if(i<0)continue;const dd=Math.sqrt(d2),f=.35*(1-dd/R);vx[i]+=f*dx/dd;vy[i]+=f*dy/dd}
+   flashes.push({x:d.x,y:d.y,t:0,r:R,big:1});waves.push({x:d.x,y:d.y,r:2,amp:K.bmWave,max:K.bmWaveR*.8});continue}
+  keep.push(d)}wds=keep}
+function jetStep(){const keep=[];
+ for(const j of jets){j.age++;if(j.age>j.life||!stars.includes(j.s))continue;const p=1-j.age/j.life;
+  for(let side=0;side<2;side++){const a=j.a+side*Math.PI,c=Math.cos(a),sn=Math.sin(a);
+   for(let r=1.5;r<=K.jetL;r+=1.5){const i=cellIdx(j.s.x+c*r,j.s.y+sn*r);if(i>=0){vx[i]+=c*K.jetPush*p;vy[i]+=sn*K.jetPush*p;heat[i]+=K.jetHeat*p}}}
+  keep.push(j)}jets=keep}
+function quasarStep(){
+ for(const b of holes){if(b.qa==null)b.qa=Math.random()*6.283;b.qa+=.0015;const on=Math.max(0,Math.min(1,(b.feed-K.qFeed)/K.qFeed));b.q=on;if(!on)continue; // only while feeding hard
+  for(let side=0;side<2;side++){const a=b.qa+side*Math.PI,c=Math.cos(a),sn=Math.sin(a);
+   for(let r=holeR(b)+2;r<=K.qL;r+=1.5){const i=cellIdx(b.x+c*r,b.y+sn*r);if(i>=0){vx[i]+=c*K.qPush*on;vy[i]+=sn*K.qPush*on;heat[i]+=K.qHeat*on*(1-.6*r/K.qL)}}}}}
+function holeSpawn(){if(holes.length>=K.bhMax||tick%K.bhEvery)return;let best=-1,bg=0;
+ for(let k=0;k<K.bhTries;k++){const i=(Math.random()*N)|0;if(gas[i]>bg){bg=gas[i];best=i}}
+ if(bg<K.bhDense||Math.random()>P.bhChance*K.bhSpScale)return;const x=best%W+.5,y=((best/W)|0)+.5;
+ for(const b of holes)if(Math.hypot(wd(b.x-x,W),wd(b.y-y,H))<K.bhGap)return;
+ const m=takeGas(Math.round(x),Math.round(y),3,K.bhM0);if(m>1)holes.push(newHole(x,y,m))}
+function holePull(){const vm=K.vmax;
+ for(const b of holes){const re=holeR(b),R=Math.min(60,K.bhReach+re*3),st=K.bhG*Math.sqrt(b.m),cx=Math.round(b.x),cy=Math.round(b.y);
+  for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const ox=cx+dx-b.x,oy=cy+dy-b.y,d2=ox*ox+oy*oy;if(d2>R*R||d2<.01)continue;const i=cellIdx(cx+dx,cy+dy);if(i<0)continue;
+   const d=Math.sqrt(d2),f=1-d/R,a=st*f*f/(d2+K.bhSoft),ux=-ox/d,uy=-oy/d;
+   let p=vx[i]+a*(ux-K.bhSpin*uy),q=vy[i]+a*(uy+K.bhSpin*ux);const sp=p*p+q*q;if(sp>vm*vm){const k=vm/Math.sqrt(sp);p*=k;q*=k}vx[i]=p;vy[i]=q}}}
+function holeEat(){for(const b of holes){if(b.dy>0){b.feed*=.95;continue} // dying holes stop feeding
+ const re=holeR(b),R=Math.ceil(re),cx=Math.round(b.x),cy=Math.round(b.y);let took=0;
+  for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const ox=cx+dx-b.x,oy=cy+dy-b.y;if(ox*ox+oy*oy>re*re)continue;const i=cellIdx(cx+dx,cy+dy);if(i<0)continue;
+   const t=gas[i]*K.bhEat;gas[i]-=t;took+=t;heat[i]*=1-K.bhEat}
+  b.m+=took;b.feed=b.feed*.97+took;if(took>0)splat(heat,b.x,b.y,re*1.8,took*K.bhHeat)}}
+function holeStar(s){for(const b of holes){const dx=wd(b.x-s.x,W),dy=wd(b.y-s.y,H),d=Math.hypot(dx,dy)||1e-6,re=holeR(b);
+  if(d<re){b.m+=s.m*MPS;b.feed+=s.m*MPS*4;return true}
+  const R=Math.min(60,K.bhReach+re*3);if(d<R){const v=Math.min(.6,K.bhS*Math.sqrt(b.m)/(d+2));s.x+=(dx/d-K.bhSpin*dy/d)*v*.6;s.y+=(dy/d+K.bhSpin*dx/d)*v*.6}}
+ return false}
+function step(){
+ tick++;
+ // the wide gravity blur and the hot-gas mixing blur change slowly, so each is refreshed every other step, taking turns
+ if(tick&1||tick<4)blur(gas,dens,K.gblur);blur(heat,hb,K.hblur);
+ {const hs=K.oHs,g=K.oPG*hs;for(let i=0;i<N;i++)hb[i]=g*(1-Math.exp(-hb[i]/hs))} // heat pressure levels off, so a hot pinpoint pushes little and spread-out heat pushes a wide front
+ // both modes now respond evenly along the slider (the square root undoes the slider's squared curve)
+ const vm_=vpM(),SA=K.sa*vm_,vc=P.vortexG>0&&P.vortexP!=0,vs=P.vortexS>0,VW=vc||vs,VC=vc?Math.sqrt(P.vortexG)*K.cg*vm_:0;
+ if(VW){if(vs)starWhirl(Math.sqrt(P.vortexS)*K.VGs);else{wx.fill(0);wy.fill(0)}
+  if(vc){const a=Math.sqrt(P.vortexG)*K.ct*vm_;for(let i=0;i<N;i++){wx[i]+=a*tnX[i];wy[i]+=a*tnY[i]}}
+  capW();wOn=true}
+ else if(wOn){wx.fill(0);wy.fill(0);wOn=false} // vortex switched off: clear its swirl so nothing keeps drifting
+ if(VC&&(armsBuilt!==P.arms||vpBuilt!==vpS()))buildCenter();
+ if(VC){spPh+=K.cps*vpS();for(let i=0;i<N;i++)spM[i]=spE[i]*Math.cos(spA[i]-spPh)} // spiral density wave: four slowly turning arms that draw gas toward them
+ if(K.hmix&&(!(tick&1)||tick<4))blur(heat,hw,K.hwide);
+ for(let i=0;i<N;i++)t2[i]=gas[i]*gas[i];blur(t2,t2,K.pblur);
+ gAcc+=P.gfreq;const doG=gAcc>=1;if(doG)gAcc-=1;
+ const rP=bangOn?smooth(0,K.bbP1,tick):1,rG=bangOn?smooth(K.bbG0,K.bbG1,tick):1; // Big Bang: pressure and gravity fade in smoothly
+ const G=doG?P.gravity*K.G/P.gfreq*rG:0,PV=K.PV*rP,PH=K.PH*rP,dm=K.damp,vm=K.vmax*K.vmax;
+ for(let i=0;i<N;i++){
+  // isotropic (Sobel-weighted) gradient so swirls don't lock to the grid axes
+  const r_=nR[i],l_=nL[i],u_=nU[i],d_=nD[i];
+  const dDx=(2*(dens[r_]-dens[l_])+dens[nU[r_]]-dens[nU[l_]]+dens[nD[r_]]-dens[nD[l_]])*.125,
+        dDy=(2*(dens[d_]-dens[u_])+dens[nL[d_]]-dens[nL[u_]]+dens[nR[d_]]-dens[nR[u_]])*.125;
+
+  const cf=VC?Math.max(0,1-gas[i]/K.capD):0; // the pull fades where gas has already piled up, so the disk grows outward
+  const gl=K.gw?Math.min(1,Math.max(0,(dens[i]-K.gth)/K.gw)):1,Gl=G*gl; // gravity only bites where gas is denser than the background, so flat gas stays calm
+  const fx=(VC?VC*(cf*(rdX[i]+K.ctf*tnX[i]*rdM[i])+SA*(spM[r_]-spM[l_])):0)+Gl*dDx-PV*(t2[nR[i]]-t2[nL[i]])*.5-PH*(hb[nR[i]]-hb[nL[i]])*.5;
+  const fy=(VC?VC*(cf*(rdY[i]+K.ctf*tnY[i]*rdM[i])+SA*(spM[d_]-spM[u_])):0)+Gl*dDy-PV*(t2[nD[i]]-t2[nU[i]])*.5-PH*(hb[nD[i]]-hb[nU[i]])*.5;
+  let a=(vx[i]+fx)*dm,b=(vy[i]+fy)*dm;const sp=a*a+b*b;if(sp>vm){const k=K.vmax/Math.sqrt(sp);a*=k;b*=k}
+  vx[i]=a;vy[i]=b}
+ if(holes.length)holePull();
+ blur(vx,vx,1);blur(vy,vy,1);
+ if(bangOn&&tick<K.bbHubT)stretch(1+K.bbE*(1-tick/K.bbHubT)); // Big Bang: space itself stretches, so the fireball grows evenly to fill the field
+ faces();advect(gas,t1);t2.set(heat); // heat stays where it is and only spreads by dissipation, sending fronts out through the gas (as in the original)
+ if(P.oGas&&!P.conserve){const lk=K.leak,lh=1/K.leakH;for(let i=0;i<N;i++){const dv=fxF[i]-fxF[nL[i]]+fyF[i]-fyF[nU[i]];if(dv>0&&gas[i]<K.leakMax){const w=heat[i]*lh;let q=lk*dv*(w<1?w:1);if(q>.05)q=.05;t1[i]+=gas[i]*q}}} // original-style transport: hot, expanding gas isn't thinned out as it spreads, so hot bubbles gain mass; star formation burns some up (more when there's extra), so the total rises while the field runs hot and falls back as it cools
+ if(VW)swirl(t1);
+ let cool=1-Math.min(1,P.cooling*K.oCS);const gd=Math.min(.9,P.gasDiss*K.gdS),hd=Math.min(1,P.heatDiss*K.oHS),rc=K.oRC;
+ if(bangOn){ // Big Bang: fast cooling while the fireball expands, then small ripples that gravity grows into a web
+  if(tick<K.bbCoolT)cool-=K.bbCool*(1-tick/K.bbCoolT);
+  if(prim&&prim.length==N&&tick>K.bbI0&&tick<K.bbI1){const a=K.bbIA*Math.sin(Math.PI*(tick-K.bbI0)/(K.bbI1-K.bbI0)); // the web pattern fades in a little every tick
+   for(let i=0;i<N;i++){const v=t1[i]*(1+a*prim[i]);t1[i]=v>0?v:0}}
+  if(tick>K.bbEnd){bangOn=false;prim=null}}
+ for(let i=0;i<N;i++){const g=t1[i],h=t2[i];
+  let d=gd+(hw[i]>K.hmixOn?K.hmix*(hw[i]-K.hmixOn):0);if(d>.9)d=.9; // gas in and around very hot regions churns and mixes
+  gas[i]=g+d*((t1[nL[i]]+t1[nR[i]]+t1[nU[i]]+t1[nD[i]])*.25-g);
+  heat[i]=(h+hd*((t2[nL[i]]+t2[nR[i]]+t2[nU[i]]+t2[nD[i]])*.25-h))*(cool-rc*Math.min(gas[i],K.rcSat))}
+ if(holes.length&&P.bhMerge&&(holes.length>1||whites.length||holes.some(b=>b.ix||b.iy)))holeInteract();
+ if(waves.length)waveStep();
+ if(holes.length){holeEat();holeAge()}
+ if(whites.length)whiteStep();
+ if(pulsars.length)pulsarStep();
+ if(mags.length)magStep();
+ if(pnebs.length)pnebStep();
+ if(wds.length)wdStep();
+ if(jets.length)jetStep();
+ if(P.quasars&&holes.length)quasarStep();
+ if(P.bhSpont)holeSpawn();
+ let sm=0;for(const s of stars)sm+=s.m;
+ if(P.conserve){pendLoss=0;if(tick%4==0){let g=0;for(let i=0;i<N;i++)g+=gas[i];gNow=g;const tgt=Math.max(0,totalMass-sm*MPS-holeMass());if(g>0){const k=tgt/g;for(let i=0;i<N;i++)gas[i]*=k}}}
+ else{let g=0;for(let i=0;i<N;i++)g+=gas[i];if(pendLoss>0&&tick%8==0&&g>0){const k=1-Math.min(.5,pendLoss/g);for(let i=0;i<N;i++)gas[i]*=k;g*=k;pendLoss=0}gNow=g;totalMass=g+sm*MPS+holeMass()}
+ // star formation in dense, not-too-hot gas
+ const fr=bangOn?smooth(K.bbF0,K.bbF1,tick):1; // Big Bang: star formation kindles gradually
+ if(stars.length<P.maxStars&&fr>0){
+  for(let k=0;k<400;k++){const i=(Math.random()*N)|0,g=gas[i];
+   if(g<K.thr||heat[i]>K.hmax||heat[i]>K.tform*g)continue; // no stars in hot gas
+   const ex=g-K.thr;if(Math.random()>fr*K.rate*ex*20*(1+K.boost*ex*ex))continue; // dense knots ignite fast
+   const x=i%W,y=(i/W)|0,m=imf();takeGas(x,y,2,m*MPS);if(!P.conserve&&baseMass>0){const r=gNow/baseMass;pendLoss+=(P.oGas?K.oSink:K.cSink)*r*r} // with Conserve mass off, each new star also burns gas that's never returned, spread over the whole field
+   addStar(x+Math.random()-.5,y+Math.random()-.5,m);if(P.jets&&m>=.5&&Math.random()<P.jetChance&&jets.length<60)jets.push({s:stars[stars.length-1],a:Math.random()*6.283,age:0,life:K.jetLife*(.6+.8*Math.random())});
+   if(stars.length>=P.maxStars)break}}
+ const st=P.starTemp,keep=[];
+ for(const s of stars){
+  s.age++;
+  if(holes.length&&holeStar(s))continue; // swallowed
+  if(whites.length){whiteStar(s);if(P.wrap){s.x=((s.x%W)+W)%W;s.y=((s.y%H)+H)%H}else{s.x=Math.min(W-1,Math.max(0,s.x));s.y=Math.min(H-1,Math.max(0,s.y))}}
+  // stars move on their own, as in the original: gravity pulls them toward dense gas, they overshoot and swing back
+  // through the filaments, and a light drag ties them loosely to the gas flow around them
+  {const gx=samp(dens,s.x+1,s.y)-samp(dens,s.x-1,s.y),gy=samp(dens,s.x,s.y+1)-samp(dens,s.x,s.y-1);
+   let u=(s.vx||0)*K.sDamp+K.sG*gx+K.sDrag*(samp(vx,s.x,s.y)-(s.vx||0)),v=(s.vy||0)*K.sDamp+K.sG*gy+K.sDrag*(samp(vy,s.x,s.y)-(s.vy||0));
+   const sp=Math.hypot(u,v);if(sp>K.sVmax){u*=K.sVmax/sp;v*=K.sVmax/sp}s.vx=u;s.vy=v;s.x+=u;s.y+=v}
+  {if(wOn){s.x+=samp(wx,s.x,s.y);s.y+=samp(wy,s.x,s.y)}if(P.wrap){s.x=((s.x%W)+W)%W;s.y=((s.y%H)+H)%H}else{s.x=Math.min(W-1,Math.max(0,s.x));s.y=Math.min(H-1,Math.max(0,s.y))}}
+  const tt=s.T/5800,lum=s.giant?.5:Math.min(30,tt*tt*tt*tt);
+  splat(heat,s.x,s.y,s.giant?2:1.3,K.lum*lum*st);
+  if(s.age<s.life){keep.push(s);continue}
+  if(s.m>=2){ // nova
+   // blast size grows with nova energy; flash disc shows its reach
+   const e=P.nova*Math.min(s.m,K.novaM),rr=Math.min(K.novaRmax,3*Math.sqrt(Math.max(1,e/.15)));
+   splat(heat,s.x,s.y,rr,e*K.novaHeat*(1+Math.min(1,e)));
+   splat(gas,s.x,s.y,3,s.m*MPS*(P.conserve?1:.5));
+   if(e>0)flashes.push({x:s.x,y:s.y,t:0,r:rr*1.8});
+   if(P.pulsars&&pulsars.length+mags.length<K.pulMax&&Math.random()<P.pulChance){const ka=Math.random()*6.283,kv=K.pulKick*Math.random(),vx0=(s.vx||0)+Math.cos(ka)*kv,vy0=(s.vy||0)+Math.sin(ka)*kv; // neutron stars get a kick at birth
+    if(P.magnetars&&Math.random()<P.magChance)mags.push({x:s.x,y:s.y,vx:vx0,vy:vy0,age:0,life:K.magLife*(.8+.4*Math.random()),next:60+Math.random()*240});
+    else pulsars.push({x:s.x,y:s.y,vx:vx0,vy:vy0,a:Math.random()*6.283,w:K.pulW0*(.7+.6*Math.random())*(Math.random()<.5?1:-1),age:0,life:K.pulLife*(.8+.4*Math.random())})}
+   const R=Math.ceil(rr*2.2),w2=rr*rr*1.3,str=Math.min(1,e*K.novaPush*4);for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const ox=dx+(s.x-Math.round(s.x)),oy=dy+(s.y-Math.round(s.y)),d2=ox*ox+oy*oy;if(d2<.25||d2>R*R)continue;const i=cellIdx(s.x+dx,s.y+dy);if(i<0)continue;const dd=Math.sqrt(d2),k=str*Math.exp(-d2/w2)*Math.min(1,dd/2.5)/dd;vx[i]+=ox*k;vy[i]+=oy*k}
+  }else if(!s.giant&&!P.cull&&s.m>=0.6){s.giant=true;s.T=3300;s.life+=s.life*.18+80;keep.push(s)}
+  else if(P.planetary&&s.m>=.6&&Math.random()<P.pnChance)planetary(s)
+  else splat(gas,s.x,s.y,2,s.m*MPS*(P.conserve?1:.5))}
+ stars=keep;
+ for(const f of flashes)f.t++;flashes=flashes.filter(f=>f.t<K.flashLife);
+}
+
+/* ---------- tools ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage');
+let ptr=null,starTick=0;
+function toGrid(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
+// with the collapse toggle on, a click on (or right beside) a black hole starts its dying sequence instead of using the tool
+function collapseAt(x,y){let best=null,bd=1e9;for(const b of holes){const d=Math.hypot(wd(b.x-x,W),wd(b.y-y,H)),reach=Math.max(4,holeR(b)*2.5);if(d<reach&&d<bd){bd=d;best=b}}
+ if(!best)return false;if(best.doomAt==null&&!(best.dy>0))best.doomAt=best.age+K.bhWarn;return true}
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('button,#fsbar,#fsPill,#stats,#errBox'))return;const g=toGrid(e);
+ if(P.bhClick&&collapseAt(g.x,g.y))return;
+ stage.setPointerCapture(e.pointerId);ptr=g;
+ if(tool=='hole'){holes.push(newHole(ptr.x,ptr.y,K.bhM0));totalMass+=K.bhM0}});
+stage.addEventListener('pointermove',e=>{if(ptr)ptr=toGrid(e)});
+const up=()=>ptr=null;stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+// tools follow the cursor path, so fast drags leave unbroken strokes
+let prevPt=null;
+function applyTool(f=1){
+ if(!ptr||tool=='hole'){prevPt=null;return}
+ const r=P.brush,a=prevPt||ptr,dx=ptr.x-a.x,dy=ptr.y-a.y,L=Math.hypot(dx,dy);
+ if(tool=='heat'){ // carves a cavity: strong heat along the stroke
+  const n=Math.max(1,Math.ceil(L/2)),amt=r*r*K.heatTool*f/n*K.oTool;
+  for(let k=1;k<=n;k++){const f=k/n;splat(heat,a.x+dx*f,a.y+dy*f,r*.55,amt)}}
+ else if(tool=='gas'){ // thin line of gas
+  const w=Math.max(.6,r*.12),per=K.gasTool*r/6,n=Math.max(1,Math.ceil(L/.8));let add=0;
+  for(let k=1;k<=n;k++){const t=k/n,q=L?per:per*1.5*f;splat(gas,a.x+dx*t,a.y+dy*t,w,q);add+=q}
+  totalMass+=add;baseMass+=add}
+ else{ // dotted line of single stars along the path
+  const j=r/12;
+  if(L<.01){if((starTick+=f)>=4){starTick-=4;const m=imf();addStar(ptr.x+(Math.random()-.5)*j,ptr.y+(Math.random()-.5)*j,m);totalMass+=m*MPS}}
+  else{toolAcc+=L;while(toolAcc>=1.3){toolAcc-=1.3;const f=1-toolAcc/L,m=imf();addStar(a.x+dx*f+(Math.random()-.5)*j,a.y+dy*f+(Math.random()-.5)*j,m);totalMass+=m*MPS}}}
+ prevPt={x:ptr.x,y:ptr.y}}
+let toolAcc=0;
+
+/* ---------- rendering ---------- */
+const off=document.createElement('canvas');off.width=W;off.height=H;const octx=off.getContext('2d',{willReadFrequently:true});let img=octx.createImageData(W,H);
+// reallocate every grid-sized array for the current W,H
+function alloc(){const F=()=>new Float32Array(N),I=()=>new Int32Array(N);
+ gas=F();heat=F();vx=F();vy=F();dens=F();wx=F();wy=F();sw=F();hb=F();hw=F();t1=F();t2=F();
+ nL=I();nR=I();nU=I();nD=I();fxF=F();fyF=F();scl=F();
+ spE=F();spA=F();spM=F();rdM=F();tnX=F();tnY=F();rdX=F();rdY=F();
+ off.width=W;off.height=H;img=octx.createImageData(W,H);buildNbr();armsBuilt=null}
+// move the simulation onto a new grid size, keeping the old field centered;
+// new area continues the existing gas (tiled), and shrinking crops the edges
+function regrid(nw,nh){if(nw==W&&nh==H)return;
+ const ow=W,oh=H,og=gas,oht=heat,ovx=vx,ovy=vy;W=nw;H=nh;N=W*H;alloc();
+ const ox=Math.floor((W-ow)/2),oy=Math.floor((H-oh)/2);
+ for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){const sx=x-ox,sy=y-oy,inside=sx>=0&&sy>=0&&sx<ow&&sy<oh;
+  const j=(((sy%oh)+oh)%oh)*ow+(((sx%ow)+ow)%ow);gas[i]=og[j];heat[i]=inside?oht[j]:0;if(inside){vx[i]=ovx[j];vy[i]=ovy[j]}}
+ blur(gas,gas,1); // soften seams where the copied gas meets
+ const sh=o=>{o.x+=ox;o.y+=oy;return o.x>=0&&o.y>=0&&o.x<W&&o.y<H};
+ stars=stars.filter(sh);holes=holes.filter(sh);flashes=flashes.filter(sh);whites=whites.filter(sh);pulsars=pulsars.filter(sh);waves=waves.filter(sh);mags=mags.filter(sh);pnebs=pnebs.filter(sh);wds=wds.filter(sh);jets=jets.filter(o=>stars.includes(o.s));
+ buildCenter();recountMass()}
+const ramp=new Float32Array(256*3);let VR=0,VG_=0,VB=0,MR=0,MG=0,MB=0;
+const hexRGB=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(a,b,f)=>a.map((v,i)=>v+(b[i]-v)*f);
+function buildLut(){
+ [VR,VG_,VB]=hexRGB(P.cVoid);[MR,MG,MB]=mix(hexRGB(P.cHigh),hexRGB(P.cHeat),.3);
+ const lo=hexRGB(P.cLow),mid=hexRGB(P.cHigh),hi=hexRGB(P.cHeat),top=mix(hi,[255,255,255],.3);
+ const stops=[[0,...lo],[.12,...lo],[.48,...mid],[.8,...hi],[1,...top]];
+ for(let i=0;i<256;i++){const t=i/255;let k=0;while(k<stops.length-2&&t>stops[k+1][0])k++;
+  const a=stops[k],b=stops[k+1],f=(t-a[0])/(b[0]-a[0]);for(let c=0;c<3;c++)ramp[i*3+c]=a[c+1]+(b[c+1]-a[c+1])*f}}
+buildLut();
+function kelvin(T){T/=100;let r,g,b;
+ r=T<=66?255:329.7*Math.pow(T-60,-.1332);g=T<=66?99.47*Math.log(T)-161.1:288.1*Math.pow(T-60,-.0755);b=T>=66?255:T<=19?0:138.5*Math.log(T-10)-305;
+ const c=v=>Math.max(0,Math.min(255,v|0));return[c(r),c(g),c(b)]}
+const NB=28;
+function bucket(T){return Math.max(0,Math.min(NB-1,Math.round(Math.log(T/2600)/Math.log(42000/2600)*(NB-1))))}
+let atlas=null;function buildSprites(){atlas=document.createElement('canvas');atlas.width=64*NB;atlas.height=64;const ac=atlas.getContext('2d');for(let b=0;b<NB;b++){const T=2600*Math.pow(42000/2600,b/(NB-1)),[r,g,bl]=kelvin(T);ac.save();ac.translate(b*64,0);
+ const c=ac,gr=c.createRadialGradient(32,32,0,32,32,31);
+ gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.12,`rgba(${r},${g},${bl},1)`);gr.addColorStop(.35,`rgba(${r},${g},${bl},.35)`);gr.addColorStop(1,`rgba(${r},${g},${bl},0)`);
+ c.fillStyle=gr;c.fillRect(0,0,64,64);ac.restore()}}buildSprites();
+const CLS=[['O',30000,'#9bb4ff'],['B',10000,'#c4d4ff'],['A',7500,'#ffffff'],['F',6000,'#fff4c0'],['G',5200,'#ffe066'],['K',3700,'#ffa040'],['M',0,'#ff2a1a']];
+const clsOf=T=>CLS.findIndex(c=>T>=c[1]);
+function resize(){const r=cv.getBoundingClientRect();let d=Math.min(2,devicePixelRatio||1);const px=r.width*r.height*d*d;if(px>2.2e6)d*=Math.sqrt(2.2e6/px);/* the field is smooth anyway; extra pixels only cost time */const w=Math.max(1,r.width*d|0),h=Math.max(1,r.height*d|0);if(cv.width!=w)cv.width=w;if(cv.height!=h)cv.height=h}
+new ResizeObserver(resize).observe(cv);resize();
+
+function draw(){try{
+ const d=img.data,op=P.opacity,con=P.showContour,hs=K.heatShow;
+ for(let i=0,j=0;i<N;i++,j+=4){
+  const g=gas[i],h=heat[i];
+  const T=h/(dens[i]+.15),gi=Math.min(1,(1-Math.exp(-g*1.7))*op),li=((1-Math.exp(-T*hs))*255)|0,hg=K.glow*(1-Math.exp(-h*.5));
+  let r=VR+ramp[li*3]*gi+MR*hg,gg=VG_+ramp[li*3+1]*gi+MG*hg,b=VB+ramp[li*3+2]*gi+MB*hg;
+  if(con){const l=(g*6)|0;if(l>0&&(l!=((gas[nR[i]]*6)|0)||l!=((gas[nD[i]]*6)|0))){r=r*.4+150;gg=gg*.4+210;b=b*.4+140}}
+  d[j]=r;d[j+1]=gg;d[j+2]=b;d[j+3]=255}
+ octx.putImageData(img,0,0);
+ ctx.globalCompositeOperation='source-over';ctx.imageSmoothingEnabled=!con;
+ ctx.drawImage(off,0,0,cv.width,cv.height);}catch(e){showErr('gas field',e)}
+ const sx=cv.width/W,sy=cv.height/H;try{
+ if(P.showVec){ // flow arrows: length grows with speed (capped), so slow drifts still show
+  ctx.strokeStyle='rgba(160,255,200,.85)';ctx.fillStyle='rgba(160,255,200,.85)';ctx.lineWidth=Math.max(1,sx*.35);ctx.beginPath();const st=6,mx=st*.9;
+  for(let y=3;y<H;y+=st)for(let x=3;x<W;x+=st){const i=y*W+x,u=vx[i]+wx[i],v=vy[i]+wy[i],sp=Math.hypot(u,v);if(sp<1e-4)continue;
+   const L=Math.min(mx,Math.sqrt(sp)*K.vecS),ux=u/sp,uy=v/sp,a=x*sx,b=y*sy,ex=a+ux*L*sx,ey=b+uy*L*sy,hh=Math.min(L*.4,2)*sx;
+   ctx.moveTo(a,b);ctx.lineTo(ex,ey);ctx.moveTo(ex-ux*hh-uy*hh*.6,ey-uy*hh+ux*hh*.6);ctx.lineTo(ex,ey);ctx.lineTo(ex-ux*hh+uy*hh*.6,ey-uy*hh-ux*hh*.6)}
+  ctx.stroke()}
+ if(P.glow){
+  ctx.globalCompositeOperation='lighter';
+  for(const s of stars){const fade=(s.giant?.9:Math.min(1,s.age/12))*(.4+.6*Math.min(1,s.m/1.5)),rad=sx*(s.giant?3.2:1)*(0.45+0.55*Math.pow(s.m,.4))*1.7;
+   ctx.globalAlpha=fade;ctx.drawImage(atlas,bucket(s.T)*64,0,64,64,s.x*sx-rad,s.y*sy-rad,rad*2,rad*2)}
+  ctx.globalAlpha=1;
+  for(const f of flashes)wrapAt(f.x,f.y,f.r*1.3,(fx,fy)=>{const k=f.t/K.flashLife,R=f.r*sx*(0.3+k),g=ctx.createRadialGradient(fx*sx,fy*sy,0,fx*sx,fy*sy,R);
+   g.addColorStop(0,`rgba(255,250,235,${(1-k)*.9})`);g.addColorStop(.5,`rgba(255,160,80,${(1-k)*.4})`);g.addColorStop(1,'rgba(255,90,40,0)');
+   ctx.fillStyle=g;ctx.beginPath();ctx.arc(fx*sx,fy*sy,R,0,6.283);ctx.fill()});
+  ctx.globalCompositeOperation='source-over';
+ }else{
+  for(const f of flashes)wrapAt(f.x,f.y,f.r*1.3,(fx,fy)=>{const k=f.t/K.flashLife;
+   if(f.big||f.mag){const R=f.r*sx*(.3+.9*k),cc=f.kn?'255,205,120':f.mag?'255,120,230':'225,235,255';ctx.fillStyle=`rgba(${cc},${(.55*(1-k)).toFixed(3)})`;ctx.beginPath();ctx.arc(fx*sx,fy*sy,R,0,6.283);ctx.fill();
+    ctx.strokeStyle=`rgba(200,225,255,${(.9*(1-k)).toFixed(3)})`;ctx.lineWidth=Math.max(1.5,sx*1.2);ctx.beginPath();ctx.arc(fx*sx,fy*sy,R*1.05,0,6.283);ctx.stroke();return}
+   ctx.fillStyle=`rgba(205,205,215,${(.42*(1-k)).toFixed(3)})`;ctx.beginPath();ctx.arc(fx*sx,fy*sy,f.r*sx*(.75+.25*k),0,6.283);ctx.fill()});
+  const ds=Math.max(1.5,sx*.85);
+  for(const s of stars)if(s.giant){ctx.fillStyle='rgba(255,90,58,.28)';ctx.beginPath();ctx.arc(s.x*sx,s.y*sy,ds*2.2,0,6.283);ctx.fill()} // red giants: swollen, with a soft halo
+  for(const s of stars){ctx.fillStyle=s.giant?'#ff6a45':CLS[clsOf(s.T)][2];const z=s.giant?ds*2.4:ds*(s.m>=2?1.4:1);ctx.fillRect(s.x*sx-z/2,s.y*sy-z/2,z,z)}
+ }
+ if(P.showQuad){ctx.strokeStyle='rgba(255,138,61,.45)';ctx.lineWidth=1;ctx.beginPath();quad(stars,0,0,W,H,0);ctx.stroke()}
+ }catch(e){showErr('stars',e)}ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+ try{if(pulsars.length)drawPulsars(sx,sy)}catch(e){showErr('pulsars',e)}ctx.globalCompositeOperation='source-over';
+ try{if(pnebs.length||wds.length||jets.length||mags.length||holes.some(b=>b.q>0))drawMore(sx,sy)}catch(e){showErr('new objects',e)}ctx.globalCompositeOperation='source-over';
+ try{
+ if(waves.length){ctx.lineWidth=Math.max(1,sx*.6);for(const w of waves){const fd=1-w.r/w.max;ctx.strokeStyle=`rgba(190,215,255,${(.35*fd).toFixed(3)})`;wrapAt(w.x,w.y,w.r,(x,y)=>{ctx.beginPath();ctx.arc(x*sx,y*sy,w.r*sx,0,6.283);ctx.stroke()})}}
+ if(holes.length)drawHoles(sx,sy);
+ if(whites.length)drawWhites(sx,sy);
+ if(ptr&&tool!='hole'){ctx.strokeStyle='rgba(255,255,255,.5)';ctx.beginPath();ctx.arc(ptr.x*sx,ptr.y*sy,P.brush*sx,0,6.283);ctx.stroke()}
+ function quad(list,x,y,w,h,dep){ctx.rect(x*sx,y*sy,w*sx,h*sy);if(list.length<=4||dep>7)return;
+  const hw=w/2,hh=h/2,q=[[],[],[],[]];for(const s of list)q[(s.x>=x+hw?1:0)+(s.y>=y+hh?2:0)].push(s);
+  quad(q[0],x,y,hw,hh,dep+1);quad(q[1],x+hw,y,hw,hh,dep+1);quad(q[2],x,y+hh,hw,hh,dep+1);quad(q[3],x+hw,y+hh,hw,hh,dep+1)}
+ }catch(e){showErr('holes and overlays',e)}ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'
+}
+function drawHoles(sx,sy){for(const b of holes)wrapAt(b.x,b.y,holeR(b)*3.3+(b.rogue?10:0),(bx,by)=>{const re=holeR(b)*sx,x=bx*sx,y=by*sy,d=b.dy,fl=d?(.55+.45*Math.sin(b.age*.9)):1,glow=Math.min(1,(.35+b.feed*.08)*(1-d)+d*fl);
+  const c0=d?`rgba(${Math.round(255-75*d)},${Math.round(214+16*d)},${Math.round(150+105*d)},${glow})`:`rgba(255,214,150,${glow})`,c1=d?`rgba(${Math.round(255-130*d)},${Math.round(140+60*d)},${Math.round(60+195*d)},${glow*.55})`:`rgba(255,140,60,${glow*.55})`;
+  const g=ctx.createRadialGradient(x,y,re*.9,x,y,re*3.2);g.addColorStop(0,c0);g.addColorStop(.25,c1);g.addColorStop(1,'rgba(255,90,40,0)');
+  if(b.rogue){const tl=ctx.createLinearGradient(x,y,x-b.vx*sx*45,y-b.vy*sy*45);tl.addColorStop(0,`rgba(255,170,90,${glow*.5})`);tl.addColorStop(1,'rgba(255,120,60,0)');
+   ctx.strokeStyle=tl;ctx.lineWidth=re*1.6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-b.vx*sx*45,y-b.vy*sy*45);ctx.stroke();ctx.lineCap='butt'} // rogue holes trail a faint tail
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,re*3.2,0,6.283);ctx.fill();
+  ctx.strokeStyle='rgba(255,240,220,.55)';ctx.lineWidth=Math.max(1,sx*.4);ctx.beginPath();ctx.arc(x,y,re*1.18,0,6.283);ctx.stroke();
+  ctx.fillStyle='#000';ctx.beginPath();ctx.arc(x,y,re,0,6.283);ctx.fill()})}
+function drawWhites(sx,sy){for(const w of whites)wrapAt(w.x,w.y,whiteR(w)*4.2,(wx_,wy_)=>{const re=whiteR(w)*sx,x=wx_*sx,y=wy_*sy,fade=Math.min(1,w.age/30)*Math.min(1,.35+w.m/(w.m0||1));
+  const g=ctx.createRadialGradient(x,y,0,x,y,re*4.2);g.addColorStop(0,`rgba(255,255,255,${fade})`);g.addColorStop(.22,`rgba(215,232,255,${.85*fade})`);g.addColorStop(.5,`rgba(150,195,255,${.32*fade})`);g.addColorStop(1,'rgba(120,170,255,0)');
+  ctx.globalCompositeOperation='lighter';ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,re*4.2,0,6.283);ctx.fill();
+  ctx.strokeStyle=`rgba(200,225,255,${.28*fade})`;ctx.lineWidth=Math.max(1,sx*.35);ctx.beginPath();
+  for(let k=0;k<8;k++){const a=w.a+k*.785;ctx.moveTo(x+Math.cos(a)*re*1.2,y+Math.sin(a)*re*1.2);ctx.lineTo(x+Math.cos(a)*re*5,y+Math.sin(a)*re*5)}ctx.stroke(); // slowly turning rays
+  ctx.globalCompositeOperation='source-over';ctx.fillStyle=`rgba(255,255,255,${fade})`;ctx.beginPath();ctx.arc(x,y,re*.85,0,6.283);ctx.fill()})}
+function drawMore(sx,sy){ctx.globalCompositeOperation='lighter';
+ for(const n of pnebs)wrapAt(n.x,n.y,n.r0*3,(x,y)=>{const k=n.t/n.life,r=(n.r0*(.4+1.6*Math.sqrt(k)))*sx,a=(1-k)*.55; // planetary nebula: soft colored shell
+  const g=ctx.createRadialGradient(x*sx,y*sy,r*.55,x*sx,y*sy,r);g.addColorStop(0,`hsla(${n.hue},90%,55%,0)`);g.addColorStop(.7,`hsla(${n.hue},90%,60%,${a})`);g.addColorStop(1,`hsla(${n.hue+40},90%,60%,0)`);
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x*sx,y*sy,r,0,6.283);ctx.fill()});
+ ctx.fillStyle='rgba(225,240,255,.95)';for(const d of wds){const z=Math.max(1.2,sx*.7)*(1+Math.min(1,d.acc/K.wdLimit));ctx.fillRect(d.x*sx-z/2,d.y*sy-z/2,z,z)} // white dwarfs: tiny, brightening as they gather gas
+ ctx.lineWidth=Math.max(1,sx*.45);
+ for(const j of jets){const p=1-j.age/j.life;ctx.strokeStyle=`rgba(255,230,190,${(.55*p).toFixed(3)})`;ctx.beginPath();
+  for(let side=0;side<2;side++){const a=j.a+side*Math.PI;ctx.moveTo(j.s.x*sx,j.s.y*sy);ctx.lineTo((j.s.x+Math.cos(a)*K.jetL)*sx,(j.s.y+Math.sin(a)*K.jetL)*sy)}ctx.stroke()}
+ for(const b of holes)if(b.q>0)wrapAt(b.x,b.y,K.qL,(bx,by)=>{for(let side=0;side<2;side++){const a=b.qa+side*Math.PI,ex=(bx+Math.cos(a)*K.qL)*sx,ey=(by+Math.sin(a)*K.qL)*sy,g=ctx.createLinearGradient(bx*sx,by*sy,ex,ey);
+  g.addColorStop(0,`rgba(200,235,255,${.9*b.q})`);g.addColorStop(1,'rgba(120,180,255,0)');ctx.strokeStyle=g;ctx.lineWidth=Math.max(2,sx*1.6);ctx.beginPath();ctx.moveTo(bx*sx,by*sy);ctx.lineTo(ex,ey);ctx.stroke()}}); // quasar jets
+ for(const g of mags)wrapAt(g.x,g.y,K.magR*2,(x,y)=>{const pw=Math.max(0,1-g.age/g.life),f=Math.max(0,g.flare||0),r=sx*(1.6+6*f),c=ctx.createRadialGradient(x*sx,y*sy,0,x*sx,y*sy,r*2.5);
+  c.addColorStop(0,`rgba(255,235,255,${.7+.3*f})`);c.addColorStop(.35,`rgba(255,90,220,${.35*pw+.6*f})`);c.addColorStop(1,'rgba(255,60,200,0)');ctx.fillStyle=c;ctx.beginPath();ctx.arc(x*sx,y*sy,r*2.5,0,6.283);ctx.fill()}); // magnetars
+ ctx.globalCompositeOperation='source-over'}
+function drawPulsars(sx,sy){const L=K.pulL;ctx.globalCompositeOperation='lighter';
+ for(const p of pulsars)wrapAt(p.x,p.y,L,(px,py)=>{const pw=Math.max(0,1-p.age/p.life),x=px*sx,y=py*sy,blink=Math.pow(Math.abs(Math.cos(p.a)),24); // flashes as a beam sweeps past
+  for(let side=0;side<2;side++){const a=p.a+side*Math.PI,ex=x+Math.cos(a)*L*sx,ey=y+Math.sin(a)*L*sy,g=ctx.createLinearGradient(x,y,ex,ey);
+   g.addColorStop(0,`rgba(190,230,255,${.75*pw})`);g.addColorStop(1,'rgba(120,190,255,0)');ctx.strokeStyle=g;ctx.lineWidth=Math.max(1.5,sx*.9);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ex,ey);ctx.stroke()}
+  const rr=sx*(1.2+2.2*blink),c=ctx.createRadialGradient(x,y,0,x,y,rr*2.5);c.addColorStop(0,`rgba(255,255,255,${.6+.4*blink})`);c.addColorStop(.4,`rgba(170,220,255,${.5*pw+.4*blink})`);c.addColorStop(1,'rgba(120,190,255,0)');
+  ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,rr*2.5,0,6.283);ctx.fill()});
+ ctx.globalCompositeOperation='source-over'}
+function measure(){let g=0,h=0;for(let i=0;i<N;i++){g+=gas[i];h+=heat[i]}
+ let sm=0,gi=0;const cnt=[0,0,0,0,0,0,0];for(const s of stars){sm+=s.m;if(s.giant){gi++;continue}cnt[clsOf(s.T)]++}
+ return{holes:holes.length,rogues:holes.filter(b=>b.rogue).length,whites:whites.length,pulsars:pulsars.length,mags:mags.length,wds:wds.length,kilonovas,wdSNs,mergers,clashes,holeMass:holeMass(),stars:stars.length,starMass:sm*MPS,gasMass:g,temp:h/N*K.tempScale,cnt,giants:gi,tick}}
+// tap the stats panel for a diagnostic readout (for tracking down a blank full screen on phones)
+let diagOn=false,drawn=0;
+function diagHTML(){const row=(k,v)=>`<div class="r"><span>${k}</span><span>${v}</span></div>`;const o=[];
+ try{const r=cv.getBoundingClientRect(),cs=getComputedStyle(cv);o.push(row('Canvas',`${cv.width}×${cv.height} px`),row('On screen',`${Math.round(r.width)}×${Math.round(r.height)} at ${Math.round(r.x)},${Math.round(r.y)}`),
+  row('Canvas style',`${cs.display} ${cs.visibility} op ${cs.opacity}`),row('Window',`${innerWidth}×${innerHeight} @${(devicePixelRatio||1).toFixed(2)}`));
+  const t=document.elementFromPoint(innerWidth/2,innerHeight/3);o.push(row('Topmost there',t?(t.id||t.tagName.toLowerCase()):'none'));
+  const v=ctx.getImageData(cv.width/2|0,cv.height/3|0,1,1).data;o.push(row('Canvas pixel',`${v[0]},${v[1]},${v[2]},${v[3]}`));
+  const w=octx.getImageData(W/2|0,H/3|0,1,1).data;o.push(row('Field pixel',`${w[0]},${w[1]},${w[2]}`));
+  let bad=0;for(let i=0;i<N;i+=7)if(!Number.isFinite(gas[i])||!Number.isFinite(heat[i]))bad++;o.push(row('Bad field cells',bad));
+  o.push(row('Grid',`${W}×${H}`),row('Frames drawn',drawn),row('Lost',`${!!ctx.isContextLost?.()} / ${!!octx.isContextLost?.()}`),
+   row('Full screen',`${fsOn} / ${!!document.fullscreenElement}`))}catch(e){o.push(row('Diag error',e.message))}
+ return '<div style="border-top:1px solid #556;margin-top:4px;padding-top:4px;color:#9fd">'+o.join('')+'</div>'}
+$('stats').addEventListener('pointerup',e=>{e.stopPropagation();diagOn=!diagOn;stats()});
+function stats(){
+ const el=$('stats');el.style.display=P.showStats?'':'none';if(!P.showStats)return;
+ const m=measure(),mx=Math.max(1,...m.cnt);
+ el.innerHTML=`<div class="r"><span>Stars</span><span>${m.stars}</span></div>
+ <div class="r"><span>Star mass</span><span>${m.starMass.toFixed(2)}</span></div>
+ <div class="r"><span>Gas mass</span><span>${m.gasMass.toFixed(1)}</span></div>
+ <div class="r"><span>Mean temperature</span><span>${m.temp.toFixed(2)}</span></div>`+(m.holes?`<div class="r"><span>Black holes</span><span>${m.holes}${m.rogues?` (${m.rogues} rogue)`:''}</span></div>`:'')+(m.whites?`<div class="r"><span>White holes</span><span>${m.whites}</span></div>`:'')+(m.mergers?`<div class="r"><span>Mergers</span><span>${m.mergers}</span></div>`:'')+(m.clashes?`<div class="r"><span>Black–white collisions</span><span>${m.clashes}</span></div>`:'')+(m.holes||m.whites?`<div class="r"><span>Hole mass</span><span>${m.holeMass.toFixed(0)}</span></div>`:'')+(m.pulsars?`<div class="r"><span>Pulsars</span><span>${m.pulsars}</span></div>`:'')+(m.mags?`<div class="r"><span>Magnetars</span><span>${m.mags}</span></div>`:'')+(m.wds?`<div class="r"><span>White dwarfs</span><span>${m.wds}</span></div>`:'')+(m.kilonovas?`<div class="r"><span>Kilonovas</span><span>${m.kilonovas}</span></div>`:'')+(m.wdSNs?`<div class="r"><span>White dwarf supernovae</span><span>${m.wdSNs}</span></div>`:'')+
+ CLS.map((c,k)=>`<div class="cls"><span>${c[0]}</span><i style="width:${m.cnt[k]/mx*100}%;background:${c[2]}"></i><span>${m.cnt[k]}</span></div>`).join('')+
+ (P.cull?'':`<div class="cls"><span>RG</span><i style="width:${m.giants/mx*100}%;background:#ff5a3a"></i><span>${m.giants}</span></div>`);
+ if(diagOn)el.innerHTML+=diagHTML()}
+
+/* ---------- presets & state ---------- */
+$('copyP').onclick=async e=>{const t=JSON.stringify(P);$('preset').value=t;try{await navigator.clipboard.writeText(t);e.target.textContent='Copied'}catch{$('preset').select();e.target.textContent='Select + copy'}setTimeout(()=>e.target.textContent='Copy settings',1500)};
+// copy saved values into P, checking each one; used by Apply, Restore and Reset
+function setFrom(o){o=migVortex(o);
+ if(o&&!(o.sv>=2)){o={...o,sv:2}; // older saves stored these three in internal units; convert to the original's scale
+  const cv=(k,f)=>{if(k in o&&isFinite(+o[k]))o[k]=+(+o[k]/f).toPrecision(6)};cv('gasDiss',.0015);cv('heatDiss',.01);cv('cooling',.00006)}
+ o=migVP(o);
+ for(const k in P)if(k in o){if(k=='fsItems'){if(Array.isArray(o[k]))P[k]=o[k].filter(x=>FSID.has(x))}else if(typeof P[k]=='boolean')P[k]=!!o[k];else if(typeof P[k]=='string'){if(isHex(o[k]))P[k]=o[k]}else if(isFinite(+o[k]))P[k]=+o[k]}
+ buildNbr();buildLut();syncUI()}
+let lastLoaded=null,lastAt=null;
+try{const j=JSON.parse(localStorage.getItem('starbirth-lastsave')||'null');if(j&&j.P){lastLoaded=j.P;lastAt=j.at}}catch{}
+function showLast(){$('restoreP').disabled=!lastLoaded;
+ $('lastInfo').textContent=lastLoaded?'Last loaded '+(lastAt?new Date(lastAt).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'earlier')+'.':'No saved settings loaded yet.'}
+// two-tap confirm: first tap arms the button for 3 seconds
+function twoTap(b,label,fn){if(b.dataset.armed){delete b.dataset.armed;clearTimeout(b._t);fn();return}
+ b.dataset.armed=1;b.textContent='Tap again to confirm';b._t=setTimeout(()=>{delete b.dataset.armed;b.textContent=label},3000)}
+function flash(b,msg,label){b.textContent=msg;setTimeout(()=>b.textContent=label,1500)}
+$('applyP').onclick=e=>{const b=e.target;try{const o=JSON.parse($('preset').value);setFrom(o);lastLoaded=JSON.parse(JSON.stringify(P));lastAt=Date.now();
+ try{localStorage.setItem('starbirth-lastsave',JSON.stringify({P:lastLoaded,at:lastAt}))}catch{}showLast();flash(b,'Applied','Apply pasted')}catch{flash(b,'Not valid JSON','Apply pasted')}};
+// randomizer: log-scale rolls around each default, so results vary a lot but rarely break
+let preRand=null;
+function randomize(){preRand=JSON.parse(JSON.stringify(P));$('undoRand').disabled=false;
+ const U=(a,b)=>a+(b-a)*Math.random(),L=(d,f)=>d*Math.exp(U(-1,1)*Math.log(f)),ch=p=>Math.random()<p,
+  put=(k,v)=>{const [,lo,hi,st]=SL[k];v=Math.min(hi,Math.max(lo,v));P[k]=+(Math.round(v/st)*st).toFixed(4)};
+ put('gravity',L(1,2));put('gfreq',U(.3,1));put('vortexG',ch(.45)?U(.3,6):0);put('vortexS',ch(.3)?U(.2,4):0);put('arms',U(2,6.4));
+ put('vortexP',Math.random()<.25?U(-120,-10):U(10,120));put('gasDiss',L(100,4));put('heatDiss',U(.15,1));put('cooling',L(5,4));put('nova',L(.05,4));
+ put('starTemp',L(1,2.5));put('life',L(1,3));put('maxStars',L(750,2));
+ for(const c of MIX)P['mix'+c[0]]=+(c[3]*L(1,3)).toFixed(2);
+ P.bhSpont=ch(.3);put('bhChance',L(.1,3));put('bhLife',U(15,125));put('rogue',L(.05,3));P.bhMerge=ch(.85);
+ P.pulsars=ch(.4);put('pulChance',U(.2,1));P.whites=ch(.8);put('whChance',U(.1,.8));put('whPour',L(1,2.5));P.conserve=ch(.8);P.oGas=ch(.3);for(const k of ['planetary','wdSN','jets','quasars','magnetars','bhPulsar','whPulsar'])P[k]=ch(.75);put('pnChance',U(.3,1));put('wdChance',L(.4,3));put('jetChance',L(.12,3));put('magChance',U(.1,.6));
+ if($('randCol').checked){const n=Object.keys(PALS);if(ch(.4)){const c=PALS[n[(Math.random()*n.length)|0]];Object.keys(COL).forEach((k,i)=>P[k]=c[i])}
+  else{const h=Math.random()*360,hx=(hh,sl,l)=>{const a=sl*Math.min(l,1-l),f=x=>{const k=(x+hh/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')};return'#'+f(0)+f(8)+f(4)};
+   const c=[hx(h,.6,.03),hx(h+U(0,60),.9,.5),hx(h+U(90,200),.9,.6),hx(h+U(200,320),.95,.62)];Object.keys(COL).forEach((k,i)=>P[k]=c[i])}}
+ buildLut();syncUI();generate('neb')}
+$('randP').onclick=randomize;
+$('undoRand').onclick=()=>{if(!preRand)return;setFrom(preRand);preRand=null;$('undoRand').disabled=true;buildLut();syncUI()};
+$('remember').onchange=e=>{remember=e.target.checked;try{localStorage.setItem(RON,remember?'1':'0')}catch{}
+ if(remember){lastSavedJ='';saveRemembered()}else{try{localStorage.removeItem(RKEY)}catch{}rememberedAt=null}showRemember()};
+$('forgetP').onclick=e=>{const b=e.target;twoTap(b,'Forget saved settings',()=>{
+ try{for(const k of [RKEY,'starbirth-lastsave','starbirth-tab','starbirth-fsmin'])localStorage.removeItem(k)}catch{}
+ rememberedAt=null;lastLoaded=null;lastAt=null;lastSavedJ=JSON.stringify({P,tool});showLast();showRemember();
+ $('rememberInfo').textContent='Forgotten. Your current settings stay for now'+(remember?' and will be saved again when you change something.':'.');flash(b,'Forgotten','Forget saved settings')})};
+$('restoreP').onclick=e=>{const b=e.target;if(!lastLoaded)return;twoTap(b,'Restore last loaded',()=>{setFrom(lastLoaded);flash(b,'Restored','Restore last loaded')})};
+$('defaultP').onclick=e=>{const b=e.target;twoTap(b,'Reset to defaults',()=>{setFrom(DEFAULTS);flash(b,'Defaults restored','Reset to defaults')})};
+showLast();
+const hot=window.claude?.hot;
+if(hot)hot.snapshot(()=>({P,tool,tab}));
+window.starbirth={more:()=>({mags,pnebs,wds,jets}),collapseAt:(x,y)=>collapseAt(x,y),toGrid:(cx,cy)=>toGrid({clientX:cx,clientY:cy}),regrid:(w,h)=>regrid(w,h),stars:()=>stars,pul:()=>pulsars,addPulsar:(x,y)=>pulsars.push({x,y,a:0,w:K.pulW0,age:0,life:K.pulLife}),wh:()=>whites,addWhite:(x,y,m)=>{whites.push({x,y,m,m0:m,vx:0,vy:0,age:0,a:0,life:K.whLife});totalMass+=m},dims:()=>[W,H,N],H:()=>holes,addHole:(x,y,m)=>{holes.push(newHole(x,y,m||K.bhM0));recountMass()},buildCenter,prof:(v)=>{const a=performance.now();for(let i=0;i<50;i++)starWhirl(v);const b=performance.now();for(let i=0;i<50;i++){swirl(t1);swirl(t2)}const c=performance.now();return [(b-a)/50,(c-b)/50]},W:()=>({wx,wy}),splat:(f,x,y,r,a)=>splat(f=="gas"?gas:heat,x,y,r,a),recountMass,buildNbr,imf:()=>imf(),step,draw,measure,setPause,generate,P,K,F:{gas,heat,vx,vy},addStar,clearAll,setStars:a=>stars=a,dbg(){let mx=0,mn=9,vm=0,sd=0;for(let i=0;i<N;i++){mx=Math.max(mx,gas[i]);mn=Math.min(mn,gas[i]);vm=Math.max(vm,Math.hypot(vx[i],vy[i]));sd+=(gas[i]-GAS_MEAN)**2}return{mx:+mx.toFixed(3),mn:+mn.toFixed(3),sd:+Math.sqrt(sd/N).toFixed(3),vm:+vm.toFixed(3),st:stars.length}}};
+// remembered settings: kept in this browser's local storage, saved whenever they change
+const RKEY='starbirth-settings',RON='starbirth-remember';
+let remember=true;try{remember=localStorage.getItem(RON)!=='0'}catch{}
+let rememberedAt=null,lastSavedJ='';
+function readRemembered(){try{const j=JSON.parse(localStorage.getItem(RKEY)||'null');if(j&&j.P){rememberedAt=j.at;return j}}catch{}return null}
+function saveRemembered(){if(!remember)return;const j=JSON.stringify({P,tool});if(j===lastSavedJ)return;lastSavedJ=j;rememberedAt=Date.now();
+ try{localStorage.setItem(RKEY,JSON.stringify({P,tool,at:rememberedAt}))}catch{}showRemember()}
+function showRemember(){$('remember').checked=remember;$('forgetP').disabled=!rememberedAt&&!lastLoaded;
+ $('rememberInfo').textContent=!remember?'Not remembering. Settings reset to defaults next time.':rememberedAt?'Saved '+new Date(rememberedAt).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'.':'Nothing saved yet.'}
+setInterval(saveRemembered,1500);
+addEventListener('pagehide',saveRemembered);
+function start(d){buildCenter();
+ if(!(d&&d.P)&&remember){const r=readRemembered();if(r)d={...(d||{}),P:r.P,tool:d&&d.tool||r.tool}}
+ if(d&&d.P)d={...d,P:migVortex(d.P)};
+ if(d&&d.P&&!(d.P.sv>=2)){const o={...d.P,sv:2},cv=(k,f)=>{if(k in o&&isFinite(+o[k]))o[k]=+(+o[k]/f).toPrecision(6)};cv('gasDiss',.0015);cv('heatDiss',.01);cv('cooling',.00006);d={...d,P:o}} // settings from before the slider units changed
+ if(d&&d.P)d={...d,P:migVP(d.P)};
+ if(d&&d.P)for(const k in P)if(k in d.P&&typeof d.P[k]==typeof P[k])P[k]=k=='fsItems'?(Array.isArray(d.P[k])?d.P[k].filter(x=>FSID.has(x)):P[k]):d.P[k];buildLut();if(d&&d.tool)setTool(d.tool);if(d&&d.tab)setTab(d.tab);buildNbr();syncUI();showRemember();lastSavedJ=JSON.stringify({P,tool});generate('neb');requestAnimationFrame(loop)}
+// fixed-rate clock: the simulation advances 60 x speed steps per real second on any display (60, 120 or 144 Hz),
+// so lifespans and timings mean the same thing everywhere; a slow device catches up a little, then gives up rather than freezing
+let fr=0,acc=0,lastT=0;
+// a failure in one part of a frame must not stop the animation: keep looping and show the first error on screen
+const errSeen=new Map();
+function showErr(where,e){const msg=String(e&&e.message||e||'');if(/ResizeObserver loop/.test(msg))return; // harmless browser warning
+ const key=where+': '+msg;if(errSeen.has(key)){errSeen.set(key,errSeen.get(key)+1);return}if(errSeen.size>=5)return;
+ const st=(e&&e.stack||'').split('\n').filter(l=>/:\d+:\d+/.test(l)).slice(0,2).map(l=>'   '+l.trim()).join('\n');errSeen.set(key,1);
+ try{let d=$('errBox');if(!d){d=document.createElement('div');d.id='errBox';d.style.cssText='position:absolute;left:8px;top:8px;right:8px;z-index:99;background:rgba(120,0,20,.92);color:#fff;font:12px/1.4 system-ui,sans-serif;padding:8px 10px;border-radius:8px;white-space:pre-wrap;max-height:45%;overflow:auto';
+  d.onclick=()=>{d.remove()};stage.appendChild(d)}
+  d.textContent='Starbirth hit '+errSeen.size+' error'+(errSeen.size>1?'s':'')+' (tap to hide):\n'+[...errSeen.keys()].map(k=>'• '+k).join('\n')+(st?'\n'+st:'')}catch{}}
+window.addEventListener('error',e=>showErr('page',e.error||e.message));
+window.addEventListener('unhandledrejection',e=>showErr('promise',e.reason));
+function loop(now){requestAnimationFrame(loop);const dt=lastT?Math.min(.1,(now-lastT)/1000):1/60;lastT=now;const f=dt*60;
+ try{applyTool(f);if(!paused){acc=Math.min(acc+f*P.speed,P.speed+.999);let n=0;while(acc>=1&&n<P.speed){step();acc-=1;n++}}}catch(e){showErr('simulation',e)}
+ try{draw();drawn++}catch(e){showErr('drawing',e)}
+ try{if(++fr%10==0)stats()}catch(e){showErr('stats',e)}}
+hot?.ready?hot.ready(start):start(hot?.data??{});
+ if(diagOn)el.innerHTML+=diagHTML()
+}
+</script>
+</body>
+</html>
