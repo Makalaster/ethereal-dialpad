@@ -38,9 +38,16 @@ class AudioEngine {
     this.master = ctx.createGain();
     this.node.connect(this.master).connect(ctx.destination);
     if (this.settings) this.applySettings(this.settings);
+    for (const m of this.queue.splice(0)) this.node.port.postMessage(m);
   }
 
-  private post(m: object) { this.node?.port.postMessage(m); }
+  // Messages sent before the worklet has loaded (the first touch starts loading it) are queued,
+  // so that first touch still sounds once audio is ready.
+  private queue: object[] = [];
+  private post(m: object) {
+    if (this.node) this.node.port.postMessage(m);
+    else if (this.loading && this.queue.length < 200) this.queue.push(m);
+  }
 
   applySettings(s: PadSettings) {
     this.settings = { ...s };

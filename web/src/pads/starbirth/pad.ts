@@ -1,137 +1,97 @@
 import { audio } from '../../audio/engine';
 import type { PadDef } from '../types';
-import { CK, COL, MIX, MIXP, PALS, SL, StarbirthSim, defaultParams, type Star, type Tool } from './sim';
+import { css, mountStarbirth, panelHTML, stageHTML, type StarbirthEvent } from './generated/core.js';
 
-const STORE = 'ed.starbirth';
-const CELL_BUDGET = 40000; // same cell count as the original 200x200 field
+// Starbirth runs as-is from the generated core: its own stage, full-screen control bar and
+// side panel. This file only places it in the app and turns its events into sound.
 
-function loadParams() {
-  const P = defaultParams();
-  try {
-    const o = JSON.parse(localStorage.getItem(STORE) || '{}');
-    for (const k in P) if (k in o && typeof o[k] === typeof P[k]) P[k] = o[k];
-  } catch { /* defaults */ }
-  return P;
-}
+const SOUND_KEY = 'ed.starbirth.sound';
+type Sound = { chimes: boolean; booms: boolean };
+const loadSound = (): Sound => {
+  try { return { chimes: true, booms: true, ...JSON.parse(localStorage.getItem(SOUND_KEY) || '{}') }; } catch { return { chimes: true, booms: true }; }
+};
+
+/** Token bucket so a burst of events can't flood the synth. */
+const limiter = (perSecond: number, burst: number) => {
+  let tokens = burst, last = performance.now();
+  return () => {
+    const now = performance.now();
+    tokens = Math.min(burst, tokens + ((now - last) / 1000) * perSecond); last = now;
+    if (tokens < 1) return false;
+    tokens -= 1; return true;
+  };
+};
 
 export const starbirthPad: PadDef = {
   id: 'starbirth',
   name: 'Starbirth',
-  desc: 'Paint heat into a nebula. Stars ignite and chime, and novas boom.',
+  desc: 'Paint heat into a nebula. Stars ignite and chime; novas and black holes boom.',
   icon: './icons/starbirth_icon.svg',
-  create({ ctx }) {
-    const P = loadParams();
-    let sim: StarbirthSim | null = null;
-    let tool: Tool = 'heat', paused = false, ptr: { x: number; y: number } | null = null, tick = 0;
-    let birthTokens = 3, lastT = performance.now();
-    const save = () => { try { localStorage.setItem(STORE, JSON.stringify(P)); } catch { /* ignore */ } };
+  create({ canvas, host, panelHost }) {
+    const sound = loadSound();
+    const style = document.createElement('style');
+    style.textContent = css;
+    document.head.append(style);
 
-    const birth = (s: Star) => {
-      if (!P.chimes || !sim || birthTokens < 1) return;
-      birthTokens -= 1;
-      // hotter (heavier) stars ring an octave up, red dwarfs an octave down
-      const shift = s.m >= 1.6 ? 1 : s.m < 0.45 ? -1 : 0;
-      audio.chime(s.x / sim.W, 0.05 + 0.06 * Math.min(1, s.m / 2), 0.9, shift);
-    };
-    const nova = (s: Star) => {
-      if (!P.booms || !sim) return;
-      audio.chime(s.x / sim.W, Math.min(0.35, 0.12 + 0.02 * s.m), 3, -1);
-    };
+    // stage: Starbirth's own markup, with the app's shared canvas standing in for its #cv
+    const stageRoot = document.createElement('div');
+    stageRoot.className = 'sb-root';
+    stageRoot.innerHTML = stageHTML;
+    stageRoot.querySelector('#cv')!.replaceWith(canvas);
+    canvas.id = 'cv';
+    canvas.className = '';
+    host.prepend(stageRoot);
+    const stage = stageRoot.querySelector<HTMLElement>('#stage')!;
+    // stay inside the app's window instead of asking the browser for real full screen
+    (stage as unknown as { requestFullscreen?: unknown }).requestFullscreen = undefined;
 
-    function ensureSim(w: number, h: number) {
-      const aspect = w / h;
-      if (sim && Math.abs(sim.W / sim.H - aspect) < 0.15) return sim;
-      const W = Math.max(40, Math.round(Math.sqrt(CELL_BUDGET * aspect)));
-      const H = Math.max(40, Math.round(CELL_BUDGET / W));
-      sim = new StarbirthSim(W, H, P);
-      sim.onBirth = birth; sim.onNova = nova;
-      sim.generate('neb');
-      return sim;
+    // settings sheet: app-level sound toggles, then Starbirth's full panel
+    const soundBox = document.createElement('section');
+    soundBox.innerHTML = '<h3>Star sounds</h3>';
+    for (const [k, label] of [['chimes', 'Star births chime'], ['booms', 'Novas, black holes and supernovae boom']] as const) {
+      const l = document.createElement('label'), i = document.createElement('input');
+      l.className = 'row'; i.type = 'checkbox'; i.checked = sound[k];
+      i.onchange = () => { sound[k] = i.checked; try { localStorage.setItem(SOUND_KEY, JSON.stringify(sound)); } catch { /* ignore */ } };
+      l.append(Object.assign(document.createElement('span'), { textContent: label }), i);
+      soundBox.append(l);
     }
+    const panelRoot = document.createElement('div');
+    panelRoot.className = 'sb-root sb-panel';
+    panelRoot.innerHTML = panelHTML;
+    panelHost.append(soundBox, panelRoot);
+
+    const chimeOk = limiter(6, 3), boomOk = limiter(3, 3);
+    const events: Record<StarbirthEvent, (x: number, m: number) => void> = {
+      nova: (x, m) => audio.chime(x, Math.min(0.3, 0.12 + 0.02 * m), 3, -1),
+      burst: (x, m) => { audio.chime(x, Math.min(0.4, 0.2 + 0.004 * m), 5, -2); audio.chime(x, 0.12, 3, -1); },
+      merge: x => { audio.chime(x, 0.25, 4, -2); audio.chime(Math.min(1, x + 0.15), 0.15, 4, -1); },
+      kilonova: x => { audio.chime(x, 0.25, 3, 1); audio.chime(x, 0.25, 4, -1); },
+      supernova: x => audio.chime(x, 0.3, 4, -1),
+      flare: x => audio.chime(x, 0.1, 0.5, 2),
+    };
+
+    const api = mountStarbirth({
+      lockFs: true,
+      exit: () => history.back(),
+      birth(s, W) {
+        if (!sound.chimes || !chimeOk()) return;
+        // hotter (heavier) stars ring an octave up, red dwarfs an octave down
+        const shift = s.m >= 1.6 ? 1 : s.m < 0.45 ? -1 : 0;
+        audio.chime(s.x / W, 0.05 + 0.06 * Math.min(1, s.m / 2), 0.9, shift);
+      },
+      event(kind, x, _y, m) {
+        if (!sound.booms || !boomOk()) return;
+        events[kind]?.(x, m);
+      },
+    });
+    api.setFs(true);
 
     return {
-      frame(w, h, dt) {
-        const s = ensureSim(w, h);
-        const now = performance.now();
-        birthTokens = Math.min(3, birthTokens + ((now - lastT) / 1000) * 6); // at most ~6 chimes a second
-        lastT = now;
-        if (ptr) {
-          const placed = s.paint(tool, ptr.x * s.W, ptr.y * s.H, ++tick);
-          if (placed) birth(placed);
-        }
-        if (!paused) for (let k = 0; k < P.speed; k++) s.step();
-        s.draw(ctx, w, h);
-        if (ptr) {
-          ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = devicePixelRatio;
-          ctx.beginPath(); ctx.arc(ptr.x * w, ptr.y * h, (P.brush * w) / s.W, 0, Math.PI * 2); ctx.stroke();
-        }
-        void dt;
-      },
-      down(x, y, w, h) { ptr = { x: x / w, y: y / h }; },
-      move(x, y, w, h) { if (ptr) ptr = { x: x / w, y: y / h }; },
-      up() { ptr = null; },
-
-      settingsUI(el) {
-        const h = (tag: string, attrs: Record<string, string> = {}, text = '') => {
-          const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.textContent = text; return e;
-        };
-        const section = (title: string) => { const s = h('section', { class: 'sb' }); s.append(h('h3', {}, title)); el.append(s); return s; };
-        const buttons = (parent: HTMLElement, items: [string, () => void, boolean?][]) => {
-          const row = h('div', { class: 'btnrow' });
-          for (const [label, fn, pressed] of items) {
-            const b = h('button', pressed === undefined ? {} : { 'aria-pressed': String(pressed) }, label);
-            b.onclick = () => { fn(); if (pressed !== undefined) for (const c of row.children) c.setAttribute('aria-pressed', String(c === b)); };
-            row.append(b);
-          }
-          parent.append(row); return row;
-        };
-
-        const t = section('Touch paints');
-        buttons(t, (['heat', 'gas', 'star'] as Tool[]).map(k => [k === 'star' ? 'Stars' : k[0].toUpperCase() + k.slice(1), () => { tool = k; }, tool === k]));
-        const brush = SL.brush;
-        t.append(slider('brush', brush));
-
-        const f = section('Field');
-        const pauseRow = buttons(f, [
-          ['Nebula', () => sim?.generate('neb')], ['Starfield', () => sim?.generate('star')], ['Bar', () => sim?.generate('bar')],
-          ['Reset', () => sim?.generate(sim.lastGen)],
-          [paused ? 'Resume' : 'Pause', () => { paused = !paused; pauseRow.lastElementChild!.textContent = paused ? 'Resume' : 'Pause'; }],
-        ]);
-
-        const snd = section('Star sounds');
-        snd.append(check('chimes'), check('booms'));
-
-        const s = section('Simulation');
-        for (const k of ['gravity', 'gfreq', 'vortexG', 'vortexP', 'gasDiss', 'heatDiss', 'cooling', 'nova', 'starTemp', 'life', 'maxStars', 'speed'] as const) s.append(slider(k, SL[k]));
-        s.append(check('conserve'), check('cull'), check('wrap'));
-
-        const m = section('Star mix');
-        buttons(m, Object.keys(MIXP).map(n => [n, () => { MIX.forEach((c, i) => (P['mix' + c[0]] = MIXP[n][i])); save(); }]));
-
-        const d = section('Display');
-        d.append(slider('opacity', SL.opacity), check('glow'));
-        const pals = h('div', { class: 'btnrow' });
-        for (const n in PALS) {
-          const c = PALS[n], b = h('button', { class: 'pal', style: `background:linear-gradient(90deg,${c[0]},${c[1]} 40%,${c[2]} 72%,${c[3]})` }, n);
-          b.onclick = () => { Object.keys(COL).forEach((k, i) => (P[k] = c[i])); sim?.buildLut(); save(); };
-          pals.append(b);
-        }
-        d.append(pals);
-
-        function slider(k: keyof typeof SL, [label, min, max, step]: readonly [string, number, number, number, number]) {
-          const l = h('label', { class: 'sl' }), out = h('output');
-          const fmt = (v: number) => (step >= 1 ? String(v | 0) : v.toFixed(step < 0.001 ? 4 : step < 0.01 ? 3 : 2));
-          const i = h('input', { type: 'range', min: String(min), max: String(max), step: String(step) }) as HTMLInputElement;
-          i.value = String(P[k]); out.textContent = fmt(P[k]);
-          i.oninput = () => { P[k] = +i.value; out.textContent = fmt(P[k]); save(); };
-          l.append(h('span', {}, label), out, i); return l;
-        }
-        function check(k: keyof typeof CK) {
-          const l = h('label', { class: 'ck' }), i = h('input', { type: 'checkbox' }) as HTMLInputElement;
-          i.checked = P[k]; i.onchange = () => { P[k] = i.checked; if (k === 'wrap') sim?.buildNbr(); save(); };
-          l.append(i, document.createTextNode(CK[k][0])); return l;
-        }
-      },
+      ownsCanvas: true,
+      inputEl: stage,
+      frame() { /* Starbirth runs its own frame loop */ },
+      down() {}, move() {}, up() {},
+      destroy() { api.stop(); style.remove(); },
     };
   },
 };

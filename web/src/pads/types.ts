@@ -4,6 +4,10 @@ import type { PadSettings } from '../settings';
 export interface PadContext {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
+  /** Where the pad view lives; a pad may place extra markup here. */
+  host: HTMLElement;
+  /** A container inside the settings sheet that stays in the page while the pad is open. */
+  panelHost: HTMLElement;
   /** Current synth settings for this pad (live object, updated when the sheet changes). */
   settings: PadSettings;
 }
@@ -17,7 +21,11 @@ export interface PadInstance {
   up(): void;
   /** Map a canvas position to synth x/y in 0..1. Defaults to (x/w, 1 - y/h). */
   toSynth?(x: number, y: number, w: number, h: number): [number, number];
-  /** Extra controls for the settings sheet. */
+  /** The pad sizes and draws its canvas itself; the shell leaves it alone. */
+  ownsCanvas?: boolean;
+  /** Element to listen on for touches, if not the canvas (it must contain the canvas). */
+  inputEl?: HTMLElement;
+  /** Extra controls for the settings sheet, built once into a persistent container. */
   settingsUI?(container: HTMLElement): void;
   settingsChanged?(): void;
   destroy?(): void;

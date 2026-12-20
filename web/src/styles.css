@@ -23,7 +23,7 @@ button, select, input { font: inherit; color: inherit; }
   min-height: calc(56px + env(safe-area-inset-top));
 }
 .bar h1 { flex: 1; margin: 0 8px; font-size: 22px; font-weight: 500; }
-.bar.overlay { position: fixed; inset: 0 0 auto; z-index: 2; }
+.bar.overlay { position: fixed; inset: 0 0 auto; z-index: 60; }
 button.icon { width: 48px; height: 48px; border: 0; background: none; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
 button.icon svg { width: 24px; height: 24px; fill: #000; }
 
@@ -42,9 +42,9 @@ button.icon svg { width: 24px; height: 24px; fill: #000; }
 
 canvas.pad { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
-.scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .35); z-index: 3; }
+.scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .35); z-index: 61; }
 .sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; max-height: 70vh; overflow-y: auto;
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 62; max-height: 70vh; overflow-y: auto;
   background: var(--surface); border-radius: 18px 18px 0 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
   max-width: 720px; margin: auto; -webkit-user-select: auto; user-select: auto;
 }
@@ -62,3 +62,7 @@ canvas.pad { position: fixed; inset: 0; width: 100%; height: 100%; display: bloc
 .btnrow button { flex: 1 1 28%; min-height: 44px; border-radius: 8px; border: 1px solid #3a3a3a; background: #2a2a2a; cursor: pointer; }
 .btnrow button[aria-pressed=true] { background: #ff8a3d; color: #140800; border-color: #ff8a3d; font-weight: 600; }
 .btnrow button.pal { color: #fff; text-shadow: 0 1px 2px #000; }
+
+/* Starbirth's own panel inside the settings sheet */
+.sheet .sb-panel aside { border: 0; padding: 0; background: none; margin-top: 12px; }
+.sheet .sb-panel h2 { margin-top: 0; }

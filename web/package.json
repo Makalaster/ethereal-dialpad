@@ -1,14 +1,17 @@
 {
   "name": "ethereal-dialpad",
   "private": true,
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "cap:sync": "npm run build && cap sync"
+    "cap:sync": "npm run build && cap sync",
+    "sync:starbirth": "node scripts/sync-starbirth.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

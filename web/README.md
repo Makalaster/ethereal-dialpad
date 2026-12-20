@@ -13,6 +13,20 @@ The Kotlin app in `../app` stays as it is until this version has caught up with 
   later, replace this file and keep its interface.
 - `src/pads/`: Flat, Draw, Swarm, Grid, and `starbirth/`. Every pad draws to the same full-screen
   canvas, so `canvas.captureStream()` can record any of them.
+- `vendor/starbirth.html`: the Starbirth page exactly as published. `src/pads/starbirth/generated/core.js`
+  is built from it by `scripts/sync-starbirth.mjs`; don't edit the generated file.
+
+## Updating Starbirth
+
+1. Save the latest Starbirth page over `vendor/starbirth.html`.
+2. Set `VERSION` in `scripts/sync-starbirth.mjs` to the new version id.
+3. Run `npm run sync:starbirth`, then `npm run build`.
+
+The script keeps Starbirth's code as it is, scopes its CSS so it can't restyle the rest of the app,
+and adds a handful of one-line hooks (star births, novas, black hole bursts and mergers, kilonovas,
+white dwarf supernovae, magnetar flares) that the pad turns into sound. Each hook is anchored on an
+exact line of Starbirth's code; if a new version changes one of those lines, the script stops and
+names the hook, and only that anchor needs updating.
 - `src/main.ts`: home, about, pad shell (top bar, settings sheet, touch handling).
 
 ## Develop
